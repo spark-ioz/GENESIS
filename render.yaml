@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: genesis
+    runtime: docker
+    plan: free          # change to "starter" for 24/7 with no sleeping
+    healthCheckPath: /health
+    envVars:
+      - key: ADMIN_KEY
+        generateValue: true   # Render creates a random key; see it under Environment
