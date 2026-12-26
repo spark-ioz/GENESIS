@@ -24,14 +24,14 @@ export default function Simulation() {
       <button className="btn pri" onClick={() => run(params)} disabled={running}><Play />{running ? 'Computing…' : 'Run'}</button>
     </PageHead>
     <div className="row" style={{ flexWrap: 'wrap', marginBottom: 22 }}>{Object.entries(PRESETS[asset]).map(([id, p]) => <button key={id} className="chip" title={p.note} onClick={() => setParams(p.p)}>{p.label}</button>)}</div>
-    <div className="grid" style={{ gridTemplateColumns: 'minmax(320px,1fr) minmax(0,1.3fr)', alignItems: 'start' }}>
+    <div className="grid simcols">
       <div className="grid" style={{ gap: 18 }}>
         {Object.entries(groups).map(([g, ps], gi) => <Card key={g} title={g}>
           {gi === 0 && spec.selects.map((s) => <div className="fld" key={s.key}><label>{s.label}</label><select className="sel" value={params[s.key] ?? ''} onChange={(e) => setParam(s.key, e.target.value)}>{s.options.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></div>)}
           {ps.map((p) => <Slider key={p.key} label={p.label} unit={p.unit} min={p.min} max={p.max} step={p.step} value={params[p.key] ?? p.default} onChange={(v) => setParam(p.key, v)} />)}
         </Card>)}
       </div>
-      <div className="grid" style={{ gap: 18, position: 'sticky', top: 84 }}>
+      <div className="grid simright">
         {t.length > 0 && <div className="grid g3">{t.slice(0, 3).map((x: any) => <Stat key={x.k} k={x.k} v={x.v} unit={x.unit} d={x.d} color={x.risk != null ? tone(x.risk) : undefined} />)}</div>}
         {r && <Card title="Worst component, short term" sub="Over days. Corrosion works over years, so see Forecast for the long view.">
           <table className="t"><thead><tr><th>Horizon</th><th>Risk</th>{r.horizons[0].cols.map((c: any) => <th key={c.label}>{c.label}</th>)}<th>State</th></tr></thead><tbody>

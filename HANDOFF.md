@@ -31,3 +31,6 @@ A demo platform for AI engineering simulation of three assets: a buried water pi
 
 ## Performance notes (v16)
 Glass uses a single cheap `backdrop-filter:blur(14px)` (no saturate/brightness). No animated `filter:blur`, no SVG goo filter. Light theme renders the 3D scene without the post-processing composer. Medium quality: pixel ratio 1.25, no MSAA on the composer, shadows only on High.
+
+## Phone support (v19)
+Layouts under 900px: single-column grids (minmax(0,1fr)), scrollable workspace tabs and dock, 16px inputs, safe-area padding. Tested at iPhone 13 size (390px). Cursor-only effects (edge handle, right tab) are hidden on touch.
