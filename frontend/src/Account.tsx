@@ -2,12 +2,23 @@ import { useState } from 'react';
 import { LogIn, LogOut, User, X } from 'lucide-react';
 import { useCloud } from './cloud';
 
+function Avatar({ photo, label, size }: { photo: string | null; label: string; size: number }) {
+  const [bad, setBad] = useState(false);
+  const init = (label || '?').trim().charAt(0).toUpperCase();
+  return photo && !bad
+    ? <img className="av" style={{ width: size, height: size }} src={photo} alt="" referrerPolicy="no-referrer" onError={() => setBad(true)} />
+    : <span className="av init" style={{ width: size, height: size, fontSize: size * 0.44 }}>{init}</span>;
+}
+
 export function AccountButton({ rail }: { rail: boolean }) {
   const c = useCloud();
   if (!c.ready || !c.configured) return null;
-  return c.user
-    ? <button className="btn sm acct" onClick={() => { location.hash = '#/projects'; }} title="Your projects">{c.user.photo ? <img src={c.user.photo} alt="" referrerPolicy="no-referrer" /> : <User />}{!rail && <span>{c.user.name || c.user.email}</span>}</button>
-    : <button className="btn sm acct" onClick={() => c.setLoginOpen(true)}><LogIn />{!rail && <span>Sign in</span>}</button>;
+  if (!c.user) return <button className={`acctcard ${rail ? 'rail' : ''}`} onClick={() => c.setLoginOpen(true)} title="Sign in"><span className="av init"><LogIn size={rail ? 17 : 16} /></span>{!rail && <span className="at"><b>Sign in</b><small>Save projects and models</small></span>}</button>;
+  const name = c.user.name || c.user.email || 'Account';
+  return <button className={`acctcard ${rail ? 'rail' : ''}`} onClick={() => { location.hash = '#/projects'; }} title={name}>
+    <Avatar photo={c.user.photo} label={name} size={rail ? 38 : 34} />
+    {!rail && <span className="at"><b>{name}</b><small>{c.user.email}</small></span>}
+  </button>;
 }
 
 export function LoginModal() {

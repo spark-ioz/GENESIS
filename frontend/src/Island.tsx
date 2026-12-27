@@ -22,14 +22,15 @@ export default function Island({ page }: { page: string }) {
   const health = (i: number) => (ids[i] === asset && result?.kpis ? result.kpis.health_index : RUN_CACHE[ids[i]]?.kpis?.health_index);
 
   const layout = useCallback(() => {
-    const carousel = styleRef.current === 'carousel'; const w = stage.current?.clientWidth ?? 600; const sp = Math.min(130, w / 5);
+    const carousel = styleRef.current === 'carousel'; const w = Math.min(660, innerWidth * 0.94); const sp = Math.min(130, w / 5);
     for (let i = 0; i < N; i++) {
       const el = nodes.current[i]; if (!el) continue; const o = wrap(i - rot.current); const ab = Math.abs(o);
       if (carousel) {
         el.style.transform = `translate3d(${o * sp}px,0,${-ab * 90}px) rotateY(${-o * 24}deg) scale(${1 - ab * 0.07})`;
         el.style.opacity = String(Math.max(0, 1 - ab * 0.3)); el.style.zIndex = String(10 - Math.round(ab * 2)); el.style.pointerEvents = ab > 2.6 ? 'none' : 'auto';
       } else {
-        const th = (o * 2 * Math.PI) / N, c = Math.cos(th), d = (1 + c) / 2; const rx = Math.min(w * 0.4, 250);
+        // ring with the front neighbours pulled in close to the selected model
+        const th = Math.sign(o) * Math.PI * Math.pow(ab / (N / 2), 1.25), c = Math.cos(th), d = (1 + c) / 2; const rx = Math.min(w * 0.36, 225);
         el.style.transform = `translate3d(${Math.sin(th) * rx}px,${58 - (1 - c) * 62}px,0) scale(${0.5 + 0.5 * d})`;
         el.style.opacity = String(0.25 + 0.75 * d); el.style.zIndex = String(Math.round(c * 10) + 10); el.style.pointerEvents = 'auto';
       }

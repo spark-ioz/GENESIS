@@ -85,13 +85,13 @@ export default function App() {
       const rest = Math.abs(S.ty - S.y) < 0.05 && Math.abs(S.th - S.h) < 0.05 && Math.abs(S.vy) < 0.05 && Math.abs(S.vh) < 0.05;
       if (rest) { S.y = S.ty; S.h = S.th; paint(); raf = 0; } else raf = requestAnimationFrame(tick);
     };
-    const target = (el: HTMLElement) => { const w = root.getBoundingClientRect(), r = el.getBoundingClientRect(); S.ty = r.top - w.top + root.scrollTop - 1; S.th = r.height + 2; };
+    const target = (el: HTMLElement) => { const w = root.getBoundingClientRect(), r = el.getBoundingClientRect(); S.ty = r.top - w.top + root.scrollTop + 3; S.th = r.height - 6; };
     const go = (el: HTMLElement) => { target(el); if (!vis) { S.y = S.ty; S.h = S.th; S.vy = S.vh = 0; paint(); } if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
     const lv = () => { vis = false; bub.classList.remove('on'); cur?.classList.remove('hov'); cur = null; };
     const mv = (e: PointerEvent) => {
       let best: HTMLElement | null = null, bd = 1e9;
       for (const el of items()) { if (!el.offsetParent) continue; const r = el.getBoundingClientRect(); const d = Math.abs(e.clientY - (r.top + r.height / 2)); if (d < bd) { bd = d; best = el; } }
-      if (!best || bd > 30) return lv();
+      if (!best || bd > 30 || best.classList.contains('on')) return lv();
       if (best !== cur) { cur?.classList.remove('hov'); cur = best; cur.classList.add('hov'); go(cur); }
       if (!vis) { vis = true; bub.classList.add('on'); }
     };

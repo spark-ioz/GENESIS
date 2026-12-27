@@ -46,3 +46,12 @@ Centre model switcher on the Dashboard (`AssetStage.tsx`, carousel). The top pil
 
 ## v23
 The always-visible asset pill row and the dashboard carousel are gone. `Island.tsx` is a dynamic-island switcher at top centre: opens when the pointer nears the top (tap on phones), orbit or carousel (Settings), two-finger swipe, drag, arrow keys. `prefetch.ts` caches last results so switching models is instant.
+
+## v24
+Sidebar bottom redone: account card with large avatar (initial fallback if the photo fails), cleaner spacing, crisper sidebar background.
+
+## v25
+Island contents use a fixed-width layout so they no longer shift while it opens. Sidebar hover bubble is inset, fainter, and hidden over the active item so the two pills never overlap.
+
+## v26
+Island ring: front neighbours pulled closer to the selected model. Collapsed sidebar: search, icons, run button and account share one centre line (scrollbar hidden in rail).
