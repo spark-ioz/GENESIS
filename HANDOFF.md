@@ -34,3 +34,15 @@ Glass uses a single cheap `backdrop-filter:blur(14px)` (no saturate/brightness).
 
 ## Phone support (v19)
 Layouts under 900px: single-column grids (minmax(0,1fr)), scrollable workspace tabs and dock, 16px inputs, safe-area padding. Tested at iPhone 13 size (390px). Cursor-only effects (edge handle, right tab) are hidden on touch.
+
+## v20 summary
+New: tank, turbine, dam, vessel assets (backend `tank.py turbine.py dam.py vessel.py`, frontend `three/*.ts`); Firebase auth and Firestore (`cloud.tsx`, `fbsdk.ts`, `Account.tsx`, `pages/Projects.tsx`); GLB part linking (`SceneView` paintParts, Workspace parts panel); CSV readings import (Simulation); plan cost (`insight.plan_cost`); A/B forecast compare (Design); PWA (`public/sw.js`, manifest); tour; risk ring; print CSS. 18 backend tests pass.
+
+## v21 fix
+`schemas.py` rejected text inputs other than material/coating/fuel, so the tank, turbine, dam and vessel never ran from the UI (422 error: no risk shown, changes ignored). Now any select input is accepted and `main._run` rejects text for numeric inputs. Test added: `test_select_inputs_work_for_every_asset`.
+
+## v22
+Centre model switcher on the Dashboard (`AssetStage.tsx`, carousel). The top pill row now shows on all other pages.
+
+## v23
+The always-visible asset pill row and the dashboard carousel are gone. `Island.tsx` is a dynamic-island switcher at top centre: opens when the pointer nears the top (tap on phones), orbit or carousel (Settings), two-finger swipe, drag, arrow keys. `prefetch.ts` caches last results so switching models is instant.

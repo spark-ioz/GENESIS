@@ -27,7 +27,9 @@ export default function Dashboard() {
           <button className="btn pri" onClick={() => run(params)} disabled={running}><Play />{running ? 'Computing…' : 'Run simulation'}</button>
           <select className="sel" value="" onChange={(e) => e.target.value && setParams(PRESETS[asset][e.target.value].p)}><option value="">Try a scenario…</option>{Object.entries(PRESETS[asset]).map(([id, p]) => <option key={id} value={id}>{p.label} · {p.note}</option>)}</select>
         </div></div>
-      <div className="score"><b className="num" style={{ color: k.tint }}><Count to={k.health_index} /></b><span>Health index out of 100 · {k.state.toLowerCase()}</span></div>
+      <div className="score ringbox"><svg viewBox="0 0 160 160" className="ring" aria-hidden><circle cx="80" cy="80" r="66" className="rtrack" /><circle cx="80" cy="80" r="66" className="rfill" style={{ stroke: k.tint, strokeDasharray: `${(Math.max(0, Math.min(100, k.health_index)) / 100) * 414.7} 414.7` }} /></svg>
+        <div className="rin"><b className="num" style={{ color: k.tint }}><Count to={k.health_index} /></b><span>Health index · {k.state.toLowerCase()}</span></div></div>
+
     </div>
     <div className="grid g6">
       {r.tiles.map((t: any) => <div key={t.k} className="panel stat"><div className="k">{t.k}</div><div className="v num" style={t.risk != null ? { color: tone(t.risk) } : undefined}><CountStr s={t.v} />{t.unit && <small>{t.unit}</small>}</div><div className="d">{t.d}</div></div>)}

@@ -135,7 +135,15 @@ def delete_model(model_id: str):
 def _run(payload: SimulationRequest) -> dict:
     if payload.asset not in assets.ORDER:
         raise HTTPException(400, "Unknown asset.")
+    selects = {x["key"] for x in assets.spec(payload.asset)["selects"]}
+    for k, v in payload.parameters.items():
+        if isinstance(v, str) and k not in selects:
+            raise HTTPException(422, f"{k} must be a number")
     result = assets.run(payload.asset, payload.parameters, payload.horizons_days)
+    try:
+        insight.plan_cost(payload.asset, result["parameters"], result["plan"])
+    except Exception:
+        pass
     result.update(simulation_id=str(uuid.uuid4()), created_at=datetime.now(timezone.utc).isoformat(), model_id=payload.model_id, asset_id=payload.asset)
     # compatibility with the first prototype's response shape
     result["active_prediction"] = result["horizons"][0]
@@ -161,6 +169,15 @@ def asset_spec(asset: str):
 @app.get("/api/v1/engine/spec")
 def engine_spec():
     return assets.spec("pipeline")
+
+
+@app.get("/api/v1/config")
+def public_config():
+    """Firebase web config, read from env at runtime. These values are public by design; security comes from Firestore rules."""
+    keys = {"apiKey": "FIREBASE_API_KEY", "authDomain": "FIREBASE_AUTH_DOMAIN", "projectId": "FIREBASE_PROJECT_ID", "appId": "FIREBASE_APP_ID", "storageBucket": "FIREBASE_STORAGE_BUCKET", "messagingSenderId": "FIREBASE_MESSAGING_SENDER_ID"}
+    cfg = {k: os.environ.get(v, "") for k, v in keys.items()}
+    ok = all(cfg[k] for k in ("apiKey", "authDomain", "projectId", "appId"))
+    return {"firebase": {k: v for k, v in cfg.items() if v} if ok else None}
 
 
 @app.post("/api/v1/engine/run")

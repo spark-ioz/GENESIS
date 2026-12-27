@@ -4,27 +4,44 @@ import SceneView, { type Marker, type SceneApi } from '../three/SceneView';
 import type { Pick, ValveMeta, ViewOptions } from '../three/network';
 import { Glass, Bar, Pill, Toggle, fmt, tone, stateLabel } from '../ui';
 import { PRESETS, YEARS, useStore, type AssetId } from '../store';
+import { useCloud } from '../cloud';
 import { designOf } from '../design';
 
 const PRESET_BTNS: Record<AssetId, [string, string][]> = {
   pipeline: [['overview', 'Overview'], ['top', 'Plan'], ['section', 'Section'], ['valves', 'Valves'], ['branch', 'Branches'], ['pump', 'Pump']],
   bridge: [['overview', 'Overview'], ['side', 'Side'], ['top', 'Plan'], ['crown', 'Crown'], ['abutment', 'Abutment'], ['under', 'Underneath']],
   engine: [['overview', 'Overview'], ['side', 'Side'], ['top', 'Plan'], ['block', 'Block'], ['turbo', 'Turbo'], ['radiator', 'Cooling']],
+  tank: [['overview', 'Overview'], ['side', 'Side'], ['top', 'Plan'], ['shell', 'Shell'], ['roof', 'Roof'], ['floor', 'Floor']],
+  turbine: [['overview', 'Overview'], ['side', 'Side'], ['top', 'Plan'], ['nacelle', 'Nacelle'], ['rotor', 'Rotor'], ['tower', 'Tower']],
+  dam: [['overview', 'Overview'], ['side', 'Side'], ['top', 'Plan'], ['crest', 'Crest'], ['spillway', 'Spillway'], ['toe', 'Toe']],
+  vessel: [['overview', 'Overview'], ['side', 'Side'], ['top', 'Plan'], ['head', 'Head'], ['nozzle', 'Nozzles'], ['skirt', 'Skirt']],
 };
 const QUICK: Record<AssetId, { key: string; label: string; min: number; max: number; step: number; unit: string }> = {
   pipeline: { key: 'pressure_psi', label: 'Operating pressure', min: 0, max: 1500, step: 10, unit: 'psi' },
   bridge: { key: 'adt', label: 'Traffic per day', min: 500, max: 100000, step: 500, unit: 'veh' },
   engine: { key: 'load_pct', label: 'Engine load', min: 10, max: 120, step: 1, unit: '%' },
+  tank: { key: 'fill_pct', label: 'Fill level', min: 10, max: 100, step: 1, unit: '%' },
+  turbine: { key: 'mean_wind_m_s', label: 'Mean wind speed', min: 4, max: 12, step: 0.1, unit: 'm/s' },
+  dam: { key: 'reservoir_pct', label: 'Reservoir level', min: 30, max: 105, step: 1, unit: '%' },
+  vessel: { key: 'operating_pressure_bar', label: 'Operating pressure', min: 1, max: 120, step: 1, unit: 'bar' },
 };
 const LIVE_KEYS: Record<AssetId, string[]> = {
   pipeline: ['pressure_psi', 'pipe_age_years', 'soil_ph', 'chloride_ppm', 'cp_effectiveness_pct', 'pit_depth_mm'],
   bridge: ['bridge_age_years', 'chloride_ppm', 'adt', 'river_velocity_m_s', 'scour_depth_m', 'cover_mm'],
   engine: ['load_pct', 'running_hours', 'oil_hours', 'ambient_temp_c', 'cooling_eff_pct', 'vibration_mm_s'],
+  tank: ['fill_pct', 'tank_age_years', 'coating_loss_pct', 'water_bottom_mm', 'settlement_mm', 'wind_speed_m_s'],
+  turbine: ['mean_wind_m_s', 'turbulence_pct', 'blade_erosion_pct', 'oil_iso_code', 'gearbox_oil_temp_c', 'vibration_mm_s'],
+  dam: ['reservoir_pct', 'flood_surge_m', 'drain_eff_pct', 'seepage_lps', 'gate_condition_pct', 'seismic_pga_g'],
+  vessel: ['operating_pressure_bar', 'operating_temp_c', 'corr_rate_mm_yr', 'cycles_per_day', 'weld_flaw_mm', 'psv_test_age_years'],
 };
 const DEVICE_NOTE: Record<AssetId, string> = {
   pipeline: 'Closing a valve isolates everything downstream of it. The flow tracers in the pipe stop in isolated runs.',
   bridge: 'Passive fitting. It has no operating state.',
   engine: 'Closing a shut-off or stopping the engine halts the pistons, fan and exhaust.',
+  tank: 'Closing the outlet valve stops product leaving the tank.',
+  turbine: 'The brake stops the rotor, which lets you inspect the blades.',
+  dam: 'Closing the gates stops water flowing over the spillway.',
+  vessel: 'Closing the inlet or outlet valve isolates the vessel and stops the flow glow inside.',
 };
 export default function Workspace() {
   const { asset, meta, result, sensors, settings, models, activeModel, params, setParam, setParams, spec, running, run, resetParams } = useStore();
@@ -60,11 +77,17 @@ export default function Workspace() {
   const showDamage = () => { if (dmg) { setDmg(false); setYear(0); return; } setDmg(true); setYear(YEARS); setPlay(false); setOpts((p) => ({ ...p, heat: true, labels: true })); setTimeout(() => api.current?.preset('overview'), 100); };
   const custom = asset === 'pipeline' ? models.find((m) => m.id === activeModel && !m.built_in)?.asset_url ?? null : null;
   const Q = QUICK[asset];
+  const [parts, setParts] = useState<string[]>([]); const [partSel, setPartSel] = useState<string | null>(null); const [partsOpen, setPartsOpen] = useState(true);
+  const mapKey = `genesis-parts-${activeModel}`; const cloud = useCloud(); const cloudId = models.find((m) => m.id === activeModel)?.cloud as string | undefined;
+  const [pmap, setPmap] = useState<Record<string, string>>({});
+  useEffect(() => { try { const cm = cloudId ? cloud.userModels.find((m) => m.id === cloudId)?.parts : null; setPmap(cm && Object.keys(cm).length ? cm : JSON.parse(localStorage.getItem(mapKey) || '{}')); } catch { setPmap({}); } setPartSel(null); }, [mapKey, cloudId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const linkPart = (name: string, id: string) => setPmap((m) => { const n = { ...m }; if (id) n[name] = id; else delete n[name]; try { localStorage.setItem(mapKey, JSON.stringify(n)); } catch { /* ignore */ } if (cloudId) cloud.saveParts(cloudId, n).catch(() => {}); return n; });
 
   useEffect(() => { if (!play) return; const t = setInterval(() => setYear((y) => (y >= YEARS ? 0 : y + 1)), 800); return () => clearInterval(t); }, [play]);
   useEffect(() => { const t = setTimeout(() => setValves(api.current?.valves ?? []), 400); return () => clearTimeout(t); }, [settings.quality, asset]);
 
   const risks = useMemo<number[]>(() => (result?.segments ?? []).map((s: any) => s.risk_series[Math.min(year, s.risk_series.length - 1)]), [result, year]);
+  const partRisk = useMemo(() => { const o2: Record<string, number> = {}; Object.entries(pmap).forEach(([n, id]) => { const i = (result?.segments ?? []).findIndex((s: any) => s.id === id); if (i >= 0) o2[n] = risks[i]; }); return o2; }, [pmap, risks, result]);
   const sensorStatus = useMemo(() => Object.fromEntries((sensors?.sensors ?? []).map((s: any) => [s.id, s.status])), [sensors]);
   const seg = sel?.kind === 'segment' ? result?.segments.find((s: any) => s.id === sel.id) : null;
   const valve = sel && sel.kind !== 'segment' && sel.kind !== 'sensor' ? valves.find((v) => v.id === sel.id) : null;
@@ -74,13 +97,22 @@ export default function Workspace() {
   const netRisk = risks.length ? risks.reduce((a, b) => a + b, 0) / risks.length : 0;
   const goPreset = (n: string) => { setPreset(n); api.current?.preset(n); };
   const qv = params[Q.key] ?? 0;
-  const flow = asset === 'pipeline' ? Math.max(0.2, (params.flow_velocity_m_s ?? 2) / 2) : asset === 'bridge' ? Math.max(0.3, Math.min(2.5, (params.adt ?? 20000) / 20000)) : Math.max(0.3, (params.load_pct ?? 75) / 75);
+  const flow = asset === 'pipeline' ? Math.max(0.2, (params.flow_velocity_m_s ?? 2) / 2) : asset === 'bridge' ? Math.max(0.3, Math.min(2.5, (params.adt ?? 20000) / 20000)) : asset === 'engine' ? Math.max(0.3, (params.load_pct ?? 75) / 75) : asset === 'tank' ? 1 : asset === 'turbine' ? Math.max(0.25, Math.min(2, (params.mean_wind_m_s ?? 7.5) / 7.5)) : asset === 'dam' ? Math.max(0.4, (params.reservoir_pct ?? 88) / 88) : Math.max(0.4, (params.operating_pressure_bar ?? 19) / 19);
   const nounCap = meta.noun[0].toUpperCase() + meta.noun.slice(1);
   const noteName = asset === 'pipeline' ? 'valve' : 'device';
 
   return <div className="ws">
     <SceneView theme={settings.theme} markers={markers} ref={api} asset={asset} design={designOf(asset, params)} risks={risks} options={opts} flowSpeed={flow} sensorStatus={sensorStatus} selected={sel} onSelect={(p) => { setSel(p); if (p) { setTab('inspect'); reveal(true); } }}
-      onValveToggle={() => force((n) => n + 1)} quality={settings.quality} autoRotate={settings.autoRotate} assetUrl={custom} />
+      onValveToggle={() => force((n) => n + 1)} quality={settings.quality} autoRotate={settings.autoRotate} assetUrl={custom}
+      partRisk={partRisk} partSel={partSel} onPart={(n) => { setPartSel(n); if (n) setPartsOpen(true); }} onParts={setParts} />
+    {custom && parts.length > 0 && <div className="partsbox glass">
+      <div className="row sb"><b>Your model's parts</b><button className="btn sm" onClick={() => setPartsOpen((v) => !v)}>{partsOpen ? 'Hide' : 'Show'}</button></div>
+      {partsOpen && <><div className="muted small" style={{ margin: '4px 0 8px' }}>Click a part in 3D, then link it to a {meta.noun}. Linked parts take its risk colour.</div>
+        <div className="partslist">{parts.map((n) => <div key={n} className={`prt ${partSel === n ? 'on' : ''}`} onClick={() => setPartSel(n)}>
+          <span className="pn">{n}</span>
+          <select className="sel" value={pmap[n] ?? ''} onClick={(e) => e.stopPropagation()} onChange={(e) => linkPart(n, e.target.value)}><option value="">Not linked</option>{(result?.segments ?? []).map((sg: any) => <option key={sg.id} value={sg.id}>{sg.id} · {sg.name}</option>)}</select>
+        </div>)}</div></>}
+    </div>}
     <div className="ovl wstop">
       <Glass className="dock">{PRESET_BTNS[asset].map(([k, l]) => <button key={k} className={preset === k ? 'on' : ''} onClick={() => goPreset(k)}>{l}</button>)}</Glass>
       <Glass className="dock"><button className={opts.cut ? 'on' : ''} onClick={() => o('cut')(!opts.cut)}><Scan />Cutaway</button><button className={opts.heat ? 'on' : ''} onClick={() => o('heat')(!opts.heat)}><Layers />Risk map</button><button className={opts.xray ? 'on' : ''} onClick={() => o('xray')(!opts.xray)}><Waves />X-ray</button>
@@ -138,7 +170,7 @@ export default function Workspace() {
         </div>}
         {tab === 'view' && <div>
           <Toggle label="Cutaway (half section)" on={opts.cut} onChange={o('cut')} /><Toggle label="Risk heat map" on={opts.heat} onChange={o('heat')} /><Toggle label="X-ray" on={opts.xray} onChange={o('xray')} />
-          <Toggle label={asset === 'pipeline' ? 'Flow tracers' : asset === 'bridge' ? 'Moving traffic' : 'Running'} on={opts.flow} onChange={o('flow')} />
+          <Toggle label={asset === 'pipeline' ? 'Flow tracers' : asset === 'bridge' ? 'Moving traffic' : asset === 'turbine' ? 'Rotating' : asset === 'dam' ? 'Water flow' : asset === 'tank' ? 'Product level' : asset === 'vessel' ? 'Process glow' : 'Running'} on={opts.flow} onChange={o('flow')} />
           {asset === 'pipeline' && <><Toggle label="Soil strata" on={opts.strata} onChange={o('strata')} /><Toggle label="Valve chambers" on={opts.chambers} onChange={o('chambers')} /></>}
           {asset === 'bridge' && <Toggle label="Foundation piles" on={opts.strata} onChange={o('strata')} />}
           <Toggle label="Sensors" on={opts.sensors} onChange={o('sensors')} /><Toggle label="Labels" on={opts.labels} onChange={o('labels')} />

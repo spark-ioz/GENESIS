@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowRight, Check, Pin, PinOff, RotateCcw } from 'lucide-react';
 import SceneView from '../three/SceneView';
 import type { ViewOptions } from '../three/network';
@@ -8,7 +9,7 @@ import { useStore } from '../store';
 import { STRUCT, checks, designOf, summary } from '../design';
 
 const OPTS: ViewOptions = { cut: false, xray: false, heat: false, soil: 0.12, strata: true, chambers: true, labels: true, sensors: false, flow: true };
-const TITLE = { pipeline: 'Pipe cross-section', bridge: 'Arch bridge', engine: 'Generator set' } as const;
+const TITLE: Record<string, string> = { pipeline: 'Pipe cross-section', bridge: 'Arch bridge', engine: 'Generator set', tank: 'Storage tank', turbine: 'Wind turbine', dam: 'Gravity dam', vessel: 'Pressure vessel' };
 
 export default function Design() {
   const { asset, spec, params } = useStore();
@@ -36,9 +37,9 @@ function DesignInner() {
   const apply = (go: boolean) => { setParams({ ...params, ...draft }); setApplied(true); if (go) location.hash = '#/workspace'; };
   const base = result?.kpis.network_risk, now = pv?.kpis.network_risk;
   const delta = base != null && now != null ? now - base : 0;
-  const metrics = (r: any) => r ? ({ now: r.kpis.network_risk, y15: r.timeline[r.timeline.length - 1].network_risk, worst15: r.timeline[r.timeline.length - 1].worst_risk, rebuild: r.plan?.counts?.rebuild ?? 0 }) : null;
+  const metrics = (r: any) => r ? ({ now: r.kpis.network_risk, y15: r.timeline[r.timeline.length - 1].network_risk, worst15: r.timeline[r.timeline.length - 1].worst_risk, rebuild: r.plan?.counts?.rebuild ?? 0, cost: (r.plan?.total_cost ?? 0) / 1000, series: r.timeline.map((t: any) => t.network_risk) }) : null;
   const mB = metrics(pv); const mA = pinA?.m;
-  const rowsC: [string, string, (m: any) => number, number][] = [['Average risk today', '%', (m) => m.now, 1], [`Average risk at 15 yr`, '%', (m) => m.y15, 1], ['Worst part at 15 yr', '%', (m) => m.worst15, 0], ['Parts to rebuild', '', (m) => m.rebuild, 0]];
+  const rowsC: [string, string, (m: any) => number, number][] = [['Average risk today', '%', (m) => m.now, 1], [`Average risk at 15 yr`, '%', (m) => m.y15, 1], ['Worst part at 15 yr', '%', (m) => m.worst15, 0], ['Parts to rebuild', '', (m) => m.rebuild, 0], ['Action cost over 15 yr (USD thousand)', 'k', (m) => m.cost, 0]];
   const dimRows = keys.nums.map((k) => spec?.parameters.find((x) => x.key === k)).filter(Boolean) as any[];
   if (!spec) return <div className="page" />;
   return <div className="page wide">
@@ -74,6 +75,9 @@ function DesignInner() {
             {sel && <tr><td className="muted">{sel.label}</td><td>{sel.options.find((o) => o.id === pinA.draft[sel.key])?.label}</td><td style={draft[sel.key] !== pinA.draft[sel.key] ? { fontWeight: 600 } : undefined}>{sel.options.find((o) => o.id === draft[sel.key])?.label}</td><td className="muted">{draft[sel.key] === pinA.draft[sel.key] ? '—' : 'changed'}</td></tr>}
             {rowsC.map(([label, unit, f, dec]) => { const a = f(mA), b = f(mB), d = b - a; const good = d < -0.05, bad = d > 0.05; return <tr key={label} className="cmp-m"><td>{label}</td><td className="num">{fmt(a, dec)}{unit}</td><td className="num" style={{ color: tone(unit ? b : b * 40) }}>{fmt(b, dec)}{unit}</td><td className="num" style={{ color: good ? 'var(--ok)' : bad ? 'var(--crit)' : undefined, fontWeight: 600 }}>{Math.abs(d) < 0.05 ? 'same' : `${d > 0 ? '+' : ''}${fmt(d, dec)}${unit}`}</td></tr>; })}
           </tbody></table>}
+          {pinA && mA && mB && <div style={{ height: 230, marginTop: 16 }}><ResponsiveContainer><LineChart data={mA.series.map((a: number, i: number) => ({ year: i, A: +a.toFixed(1), B: +(mB.series[i] ?? 0).toFixed(1) }))} margin={{ top: 6, right: 12, left: -14, bottom: 0 }}>
+            <CartesianGrid stroke="var(--line)" vertical={false} /><XAxis dataKey="year" tick={{ fontSize: 11, fill: 'var(--mute)' }} unit=" y" /><YAxis tick={{ fontSize: 11, fill: 'var(--mute)' }} unit="%" /><Tooltip contentStyle={{ background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 10 }} labelStyle={{ color: 'var(--ink)' }} /><Legend />
+            <Line type="monotone" dataKey="A" name="Design A" stroke="var(--mute)" strokeWidth={2} dot={false} strokeDasharray="5 4" isAnimationActive={false} /><Line type="monotone" dataKey="B" name="Design B (now)" stroke="var(--or)" strokeWidth={2.4} dot={false} isAnimationActive={false} /></LineChart></ResponsiveContainer></div>}
         </div>
       </div>
     </div>

@@ -7,14 +7,18 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
+import { buildTank } from './tank';
+import { buildTurbine } from './turbine';
+import { buildDam } from './dam';
+import { buildVessel } from './vessel';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildNetwork, GROUND, type Network, type Pick, type ValveMeta, type ViewOptions } from './network';
 import { buildBridge } from './bridge';
 import { buildEngine } from './engine';
 import { buildPipeSection } from './pipesection';
 
-export type AssetId = 'pipeline' | 'bridge' | 'engine';
-type Net = Network | ReturnType<typeof buildBridge> | ReturnType<typeof buildEngine>;
+export type AssetId = 'pipeline' | 'bridge' | 'engine' | 'tank' | 'turbine' | 'dam' | 'vessel';
+type Net = Network | ReturnType<typeof buildBridge> | ReturnType<typeof buildEngine> | ReturnType<typeof buildTank> | ReturnType<typeof buildTurbine> | ReturnType<typeof buildDam> | ReturnType<typeof buildVessel>;
 
 export interface Marker { id: string; text: string; tone: 'rebuild' | 'repair' | 'monitor' }
 export type Quality = 'low' | 'medium' | 'high';
@@ -42,9 +46,17 @@ interface Props {
   markers?: Marker[];
   autoRotate: boolean;
   assetUrl: string | null;
+  partRisk?: Record<string, number>;   // imported model: part name -> risk %
+  partSel?: string | null;
+  onPart?(name: string | null): void;
+  onParts?(names: string[]): void;
 }
 
 const ASSET_PRESETS: Record<string, Record<string, [number[], number[]]>> = {
+  tank: { overview: [[-46, 26, 54], [0, 6, 0]], side: [[0, 10, 70], [0, 8, 0]], top: [[0, 80, 0.01], [0, 0, 0]], shell: [[-14, 10, 24], [0, 9, 0]], roof: [[-18, 26, 20], [0, 14, 0]], floor: [[-10, 2, 22], [0, 1, 0]] },
+  turbine: { overview: [[-52, 34, 68], [2, 22, 0]], side: [[0, 28, 80], [0, 26, 0]], top: [[0, 90, 0.01], [0, 0, 0]], nacelle: [[-14, 34, 16], [1, 29, 0]], rotor: [[-10, 28, 34], [4, 28, 0]], tower: [[-20, 8, 22], [0, 12, 0]] },
+  dam: { overview: [[62, 46, 66], [6, 8, -2]], side: [[14, 14, 96], [14, 10, 0]], top: [[14, 110, 0.01], [14, 0, 0]], crest: [[0, 32, 28], [8, 25, 0]], spillway: [[44, 12, 20], [18, 9, -8]], toe: [[44, 8, 34], [22, 2, 0]] },
+  vessel: { overview: [[34, 24, 50], [0, 11, 0]], side: [[0, 12, 64], [0, 11, 0]], top: [[0, 70, 0.01], [0, 0, 0]], head: [[10, 22, 16], [0, 17, 0]], nozzle: [[16, 14, 14], [6, 12, 0]], skirt: [[12, 4, 18], [0, 3, 0]] },
   bridge: { overview: [[-52, 26, 70], [0, 5, 0]], side: [[0, 10, 80], [0, 7, 0]], top: [[0, 90, 0.01], [0, 8, 0]], crown: [[-16, 9, 34], [0, 10, 0]], abutment: [[-46, 10, 18], [-26, 4, 0]], under: [[-18, -1, 36], [0, 8, 0]] },
   engine: { overview: [[19, 13, 30], [-1.5, 4.5, 0]], side: [[0, 6, 30], [0, 3.5, 0]], top: [[0, 42, 0.01], [-1, 2, 0]], block: [[8, 10, 17], [0, 3.5, 0]], turbo: [[-17, 12, 12], [-8, 6, -2]], radiator: [[-24, 7, 10], [-12, 3, 0]] },
 };
@@ -60,8 +72,8 @@ const PRESETS: Record<string, [number[], number[]]> = {
 const SceneView = forwardRef<SceneApi, Props>(function SceneView(props, ref) {
   const host = useRef<HTMLDivElement>(null);
   const live = useRef(props); live.current = props;
-  const state = useRef<{ net: Net | null; fly: (pos: THREE.Vector3, tgt: THREE.Vector3, d?: number) => void; snapshot: () => string | null; setAsset: (u: string | null) => void; rebuild: (d: any) => void; setMarkers: (m: Marker[]) => void }>({
-    net: null, fly: () => {}, snapshot: () => null, setAsset: () => {}, rebuild: () => {}, setMarkers: () => {},
+  const state = useRef<{ net: Net | null; fly: (pos: THREE.Vector3, tgt: THREE.Vector3, d?: number) => void; snapshot: () => string | null; setAsset: (u: string | null) => void; paintParts: () => void; rebuild: (d: any) => void; setMarkers: (m: Marker[]) => void }>({
+    net: null, fly: () => {}, snapshot: () => null, setAsset: () => {}, paintParts: () => {}, rebuild: () => {}, setMarkers: () => {},
   });
 
   useImperativeHandle(ref, () => ({
@@ -121,10 +133,10 @@ const SceneView = forwardRef<SceneApi, Props>(function SceneView(props, ref) {
     grd.addColorStop(0, light ? 'rgba(255,253,248,1)' : 'rgba(52,50,46,1)'); grd.addColorStop(0.6, light ? 'rgba(234,225,207,0.9)' : 'rgba(26,25,23,0.9)'); grd.addColorStop(1, light ? 'rgba(239,231,216,0)' : 'rgba(12,12,13,0)'); ctx.fillStyle = grd; ctx.fillRect(0, 0, 512, 512); void pg;
     const plinthTex = new THREE.CanvasTexture(pc); plinthTex.colorSpace = THREE.SRGBColorSpace;
     const plinth = new THREE.Mesh(new THREE.PlaneGeometry(330, 330), new THREE.MeshStandardMaterial({ map: plinthTex, transparent: true, roughness: 0.4, metalness: 0.5 }));
-    plinth.rotation.x = -Math.PI / 2; plinth.position.set(-8, assetId === 'pipeline' ? -7.0 : assetId === 'bridge' ? -9.5 : -1.2, 0); plinth.receiveShadow = true; scene.add(plinth);
+    plinth.rotation.x = -Math.PI / 2; plinth.position.set(-8, assetId === 'pipeline' ? -7.0 : assetId === 'bridge' ? -9.5 : assetId === 'dam' ? -3.5 : -1.2, 0); plinth.receiveShadow = true; scene.add(plinth);
 
     const mode = live.current.mode ?? 'workspace';
-    const mk = (d: any): Net => (mode === 'design' && assetId === 'pipeline' ? (buildPipeSection(d) as unknown as Net) : assetId === 'bridge' ? buildBridge(d) : assetId === 'engine' ? buildEngine(d) : buildNetwork(d));
+    const mk = (d: any): Net => (mode === 'design' && assetId === 'pipeline' ? (buildPipeSection(d) as unknown as Net) : assetId === 'bridge' ? buildBridge(d) : assetId === 'engine' ? buildEngine(d) : assetId === 'tank' ? buildTank(d) : assetId === 'turbine' ? buildTurbine(d) : assetId === 'dam' ? buildDam(d) : assetId === 'vessel' ? buildVessel(d) : buildNetwork(d));
     let net: Net = mk(live.current.design); state.current.net = net; scene.add(net.root);
     const frameOf = (n: Net) => (n as any).frame as [number[], number[]] | undefined;
     { const fr = frameOf(net); if (fr) { camera.position.fromArray(fr[0]); controls.target.fromArray(fr[1]); } }
@@ -169,7 +181,21 @@ const SceneView = forwardRef<SceneApi, Props>(function SceneView(props, ref) {
         g.scene.scale.setScalar(sc); const b2 = new THREE.Box3().setFromObject(g.scene); const c = b2.getCenter(new THREE.Vector3());
         g.scene.position.set(-c.x, -b2.min.y + 0.1, -c.z); g.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
         assetRoot.add(g.scene);
+        const seen = new Map<string, number>();
+        g.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; let n = (m.name || m.parent?.name || 'Part').trim() || 'Part'; const k = seen.get(n) ?? 0; seen.set(n, k + 1); if (k) n = `${n} ${k + 1}`; m.userData.partName = n; m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : (m.material as THREE.Material).clone(); m.userData.baseEm = ((m.material as any).emissive as THREE.Color | undefined)?.clone(); });
+        live.current.onParts?.([...seen.keys()].flatMap((n, i) => { const c = seen.get(n)!; return c > 1 ? Array.from({ length: c }, (_, j) => (j ? `${n} ${j + 1}` : n)) : [n]; }));
+        state.current.paintParts();
       }, undefined, () => { net.root.visible = true; });
+    };
+    const warnC = new THREE.Color('#ffb020'), critC = new THREE.Color('#ff3b30'), okC = new THREE.Color('#3ecf8e');
+    state.current.paintParts = () => {
+      const risk = live.current.partRisk ?? {}, sel = live.current.partSel;
+      assetRoot.traverse((o) => {
+        const m = o as THREE.Mesh; if (!m.isMesh) return; const mat = m.material as THREE.MeshStandardMaterial; if (!mat?.emissive) return;
+        const n = m.userData.partName as string, r = risk[n];
+        if (r == null) { mat.emissive.copy(m.userData.baseEm ?? new THREE.Color(0)); mat.emissiveIntensity = n === sel ? 0.5 : 1; if (n === sel) mat.emissive.set('#c9a227'); return; }
+        mat.emissive.copy(r >= 70 ? critC : r >= 45 ? warnC : okC); mat.emissiveIntensity = (n === sel ? 0.9 : 0.35) + Math.min(r, 100) / 250;
+      });
     };
     state.current.setAsset(live.current.assetUrl);
 
@@ -203,7 +229,12 @@ const SceneView = forwardRef<SceneApi, Props>(function SceneView(props, ref) {
     const onDown = (e: PointerEvent) => { down = [e.clientX, e.clientY]; };
     const onUp = (e: PointerEvent) => {
       if (!down) return; const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]); down = null;
-      if (moved > 5) return; live.current.onSelect(findPick(e));
+      if (moved > 5) return;
+      if (assetRoot.children.length && live.current.onPart) {
+        const r = renderer.domElement.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera);
+        const h = ray.intersectObject(assetRoot, true).find((x) => x.object.userData.partName); live.current.onPart(h ? (h.object.userData.partName as string) : null); return;
+      }
+      live.current.onSelect(findPick(e));
     };
     const onMove = (e: PointerEvent) => { const p = findPick(e); const k = p ? p.kind + p.id : null; if (k !== hover) { hover = k; renderer.domElement.style.cursor = p ? 'pointer' : 'grab'; } };
     const onDbl = (e: PointerEvent) => { const p = findPick(e); if (p && p.kind === 'valve') { const open = net.toggleValve(p.id); live.current.onValveToggle?.(p.id, open); } };
@@ -253,6 +284,8 @@ const SceneView = forwardRef<SceneApi, Props>(function SceneView(props, ref) {
   useEffect(() => { state.current.net?.setOptions(props.options); }, [props.options]);
   useEffect(() => { state.current.net?.setRisks(props.risks); }, [props.risks]);
   useEffect(() => { state.current.setAsset(props.assetUrl); }, [props.assetUrl]);
+  const prKey = JSON.stringify(props.partRisk ?? {}) + (props.partSel ?? '');
+  useEffect(() => { state.current.paintParts(); }, [prKey]);
   void GROUND;
   return <div ref={host} className="scene-host" />;
 });

@@ -12,7 +12,9 @@ export default function Settings() {
       <Card title="3D graphics" sub="Lower quality if the workspace feels slow on this computer.">
         <div className="fld" style={{ gridTemplateColumns: '1fr auto' }}><label>Render quality</label><Seg value={settings.quality} onChange={(v) => setSettings({ quality: v })} options={[['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]} /></div>
         <p className="muted small" style={{ margin: '4px 0 10px' }}>Low: no shadows or bloom. Medium: soft shadows, bloom, 1.5x pixels. High: 4K shadows, MSAA, 2x pixels.</p>
-        <Toggle label="Light theme" on={settings.theme === 'light'} onChange={(v) => setSettings({ theme: v ? 'light' : 'dark' })} />
+        <div className="fld" style={{ gridTemplateColumns: '1fr auto' }}><label>Theme</label><Seg value={settings.theme} onChange={(v) => setSettings({ theme: v })} options={[['dark', 'Dark'], ['light', 'Light']]} /></div>
+        <div className="fld" style={{ gridTemplateColumns: '1fr auto' }}><label>Model switcher style</label><Seg value={settings.switcher} onChange={(v) => setSettings({ switcher: v })} options={[['orbit', 'Orbit'], ['carousel', 'Carousel']]} /></div>
+        <p className="muted small" style={{ margin: '0 0 10px' }}>Move the pointer to the top centre of the screen to open the model switcher. Swipe with two fingers, drag, or use the arrow keys.</p>
         <Toggle label="Slowly rotate the camera" on={settings.autoRotate} onChange={(v) => setSettings({ autoRotate: v })} />
       </Card>
       <Card title="Simulation" sub="How the engine reacts to your input.">

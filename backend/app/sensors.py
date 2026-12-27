@@ -72,7 +72,61 @@ def engine_sensors():
             ("AF-01", "Air filter ΔP", "kPa", "E09", "high", lambda p: 5, lambda p: 7, lambda p, r, t, s: p["filter_dp_kpa"] + _n(s, t, 0.06))]
 
 
-SETS = {"pipeline": pipeline_sensors, "bridge": bridge_sensors, "engine": engine_sensors}
+def tank_sensors():
+    return [("LV-01", "Liquid level", "m", "T01", "high", lambda p: p["height_m"] * 0.92, lambda p: p["height_m"] * 0.97, lambda p, r, t, s: p["height_m"] * p["fill_pct"] / 100 + _n(s, t, 0.03)),
+            ("UT-01", "Shell thickness, course 1", "mm", "T01", "low", lambda p: p["shell_t_bottom_mm"] * 0.6, lambda p: p["shell_t_bottom_mm"] * 0.45, lambda p, r, t, s: p["shell_t_bottom_mm"] - p["shell_corr_mm_yr"] * p["tank_age_years"] * 1.3 - 0.02 * r + _n(s, t, 0.03)),
+            ("UT-02", "Shell thickness, course 5", "mm", "T05", "low", lambda p: p["shell_t_top_mm"] * 0.6, lambda p: p["shell_t_top_mm"] * 0.45, lambda p, r, t, s: p["shell_t_top_mm"] - p["shell_corr_mm_yr"] * p["tank_age_years"] * 1.3 - 0.015 * r + _n(s, t, 0.03)),
+            ("AE-01", "Floor acoustic emission", "hits/min", "T07", "high", lambda p: 8, lambda p: 20, lambda p, r, t, s: 1.0 + 0.2 * r + p["water_bottom_mm"] / 80 + abs(_n(s, t, 0.8))),
+            ("SM-01", "Foundation settlement", "mm", "T09", "high", lambda p: 80, lambda p: 140, lambda p, r, t, s: p["settlement_mm"] + _n(s, t, 0.6)),
+            ("WS-01", "Wind speed", "m/s", "T05", "high", lambda p: 25, lambda p: 35, lambda p, r, t, s: max(0, p["wind_speed_m_s"] * 0.4 + 2 + _n(s, t, 2.5))),
+            ("PV-01", "Vent vacuum", "kPa", "T08", "high", lambda p: 0.6, lambda p: 1.0, lambda p, r, t, s: p["vacuum_kpa"] + abs(_n(s, t, 0.03))),
+            ("TP-01", "Product temperature", "°C", "T02", "high", lambda p: 55, lambda p: 70, lambda p, r, t, s: 32 + 0.1 * p["fill_pct"] + _n(s, t, 0.5)),
+            ("LD-01", "Leak detector in ring wall", "ppm", "T09", "high", lambda p: 10, lambda p: 40, lambda p, r, t, s: 0.5 + 0.1 * r + abs(_n(s, t, 0.4))),
+            ("CP-01", "Floor CP potential", "mV", "T06", "cp", lambda p: -850, lambda p: -750, lambda p, r, t, s: -(700 - 2.0 * p["bottom_corr_mm_yr"] * 100) + _n(s, t, 5))]
+
+
+def turbine_sensors():
+    return [("WS-01", "Wind speed", "m/s", "W04", "high", lambda p: 20, lambda p: 25, lambda p, r, t, s: max(0, p["mean_wind_m_s"] + 2.5 * math.sin(t / 40) + _n(s, t, 0.8))),
+            ("RP-01", "Rotor speed", "rpm", "W04", "high", lambda p: 16, lambda p: 18, lambda p, r, t, s: 12 + 0.5 * p["mean_wind_m_s"] - p["rotor_diameter_m"] * 0.03 + _n(s, t, 0.2)),
+            ("PW-01", "Power output", "kW", "W07", "high", lambda p: p["rated_power_kw"] * 1.0, lambda p: p["rated_power_kw"] * 1.1, lambda p, r, t, s: min(p["rated_power_kw"], p["rated_power_kw"] * (p["mean_wind_m_s"] / 11) ** 3) + _n(s, t, 20)),
+            ("GT-01", "Gearbox oil temperature", "°C", "W06", "high", lambda p: 75, lambda p: 85, lambda p, r, t, s: p["gearbox_oil_temp_c"] + 0.05 * r + _n(s, t, 0.4)),
+            ("GV-01", "Gearbox vibration", "mm/s", "W06", "high", lambda p: 6, lambda p: 9, lambda p, r, t, s: p["vibration_mm_s"] + 0.02 * r + abs(_n(s, t, 0.15))),
+            ("MB-01", "Main bearing temperature", "°C", "W05", "high", lambda p: 70, lambda p: 85, lambda p, r, t, s: 45 + p["vibration_mm_s"] * 2 + 0.1 * r + _n(s, t, 0.5)),
+            ("WT-01", "Generator winding temperature", "°C", "W07", "high", lambda p: p["generator_winding_c"] * 1.1, lambda p: p["generator_winding_c"] * 1.2, lambda p, r, t, s: p["generator_winding_c"] + _n(s, t, 0.8)),
+            ("BL-01", "Blade 1 root strain", "µε", "W01", "high", lambda p: 900, lambda p: 1300, lambda p, r, t, s: 400 + 4.0 * r + p["turbulence_pct"] * 14 + _n(s, t, 20)),
+            ("TW-01", "Tower top acceleration", "mm/s²", "W09", "high", lambda p: 400, lambda p: 700, lambda p, r, t, s: 120 + p["turbulence_pct"] * 6 + 2 * r + abs(_n(s, t, 20))),
+            ("OC-01", "Oil particle count", "ISO", "W06", "high", lambda p: 18, lambda p: 21, lambda p, r, t, s: p["oil_iso_code"] + _n(s, t, 0.1)),
+            ("IC-01", "Ice detector", "mm", "W02", "high", lambda p: 2, lambda p: 5, lambda p, r, t, s: p["ice_events_per_year"] * 0.1 + abs(_n(s, t, 0.1)))]
+
+
+def dam_sensors():
+    return [("PZ-01", "Piezometer uplift head", "m", "D02", "high", lambda p: p["dam_height_m"] * 0.7, lambda p: p["dam_height_m"] * 0.85, lambda p, r, t, s: p["dam_height_m"] * p["reservoir_pct"] / 100 * (1 - 0.6 * p["drain_eff_pct"] / 100) + 0.05 * r + _n(s, t, 0.1)),
+            ("WL-01", "Reservoir level", "m", "D02", "high", lambda p: p["dam_height_m"] * 0.95, lambda p: p["dam_height_m"] * 1.0, lambda p, r, t, s: p["dam_height_m"] * p["reservoir_pct"] / 100 + _n(s, t, 0.03)),
+            ("SP-01", "Seepage flow", "L/s", "D09", "high", lambda p: p["seepage_lps"] * 1.8, lambda p: p["seepage_lps"] * 3.0, lambda p, r, t, s: p["seepage_lps"] + 0.1 * r + _n(s, t, 0.6)),
+            ("TL-01", "Crest tilt", "mm", "D02", "high", lambda p: 8, lambda p: 15, lambda p, r, t, s: 1.0 + 0.1 * r + abs(_n(s, t, 0.2))),
+            ("JM-01", "Joint meter, block 1-2", "mm", "D01", "high", lambda p: 4, lambda p: 8, lambda p, r, t, s: 0.8 + 0.03 * r + _n(s, t, 0.05)),
+            ("JM-02", "Joint meter, block 2-3", "mm", "D03", "high", lambda p: 4, lambda p: 8, lambda p, r, t, s: 0.8 + 0.03 * r + _n(s, t, 0.05)),
+            ("SG-01", "Toe strain", "µε", "D10", "high", lambda p: 400, lambda p: 700, lambda p, r, t, s: 120 + 3.0 * r + _n(s, t, 8)),
+            ("TW-01", "Tailwater level", "m", "D10", "high", lambda p: 15, lambda p: 22, lambda p, r, t, s: p["tailwater_m"] + _n(s, t, 0.05)),
+            ("GP-01", "Gate position error", "%", "D05", "high", lambda p: 5, lambda p: 12, lambda p, r, t, s: (100 - p["gate_condition_pct"]) * 0.15 + abs(_n(s, t, 0.4))),
+            ("SM-01", "Seismograph", "g", "D02", "high", lambda p: 0.05, lambda p: 0.12, lambda p, r, t, s: 0.002 + abs(_n(s, t, 0.001))),
+            ("TM-01", "Concrete temperature", "°C", "D06", "high", lambda p: 24, lambda p: 32, lambda p, r, t, s: 9 + _n(s, t, 0.3))]
+
+
+def vessel_sensors():
+    return [("PT-01", "Operating pressure", "bar", "V01", "high", lambda p: p["design_pressure_bar"] * 0.9, lambda p: p["design_pressure_bar"] * 1.0, lambda p, r, t, s: p["operating_pressure_bar"] + 0.04 * p["operating_pressure_bar"] * math.sin(t / 20) + _n(s, t, 0.1)),
+            ("TT-01", "Shell temperature", "°C", "V01", "high", lambda p: p["design_temp_c"] * 0.95, lambda p: p["design_temp_c"] * 1.0, lambda p, r, t, s: p["operating_temp_c"] + _n(s, t, 0.5)),
+            ("TT-02", "Head temperature", "°C", "V03", "high", lambda p: p["design_temp_c"] * 0.95, lambda p: p["design_temp_c"] * 1.0, lambda p, r, t, s: p["operating_temp_c"] - 6 + _n(s, t, 0.5)),
+            ("UT-01", "Wall thickness, shell", "mm", "V01", "low", lambda p: p["wall_mm"] * 0.6, lambda p: p["wall_mm"] * 0.45, lambda p, r, t, s: p["wall_mm"] - p["corr_rate_mm_yr"] * p["vessel_age_years"] - 0.01 * r + _n(s, t, 0.02)),
+            ("UT-02", "Wall thickness, nozzle N1", "mm", "V05", "low", lambda p: p["wall_mm"] * 0.6, lambda p: p["wall_mm"] * 0.45, lambda p, r, t, s: p["wall_mm"] - p["corr_rate_mm_yr"] * p["vessel_age_years"] - 0.012 * r + _n(s, t, 0.02)),
+            ("SG-01", "Nozzle strain", "µε", "V05", "high", lambda p: 600, lambda p: 900, lambda p, r, t, s: 250 + 4 * r + p["pressure_swing_pct"] * 4 + _n(s, t, 12)),
+            ("AE-01", "Acoustic emission", "hits/min", "V10", "high", lambda p: 10, lambda p: 30, lambda p, r, t, s: 1.0 + 0.2 * r + p["weld_flaw_mm"] * 0.4 + abs(_n(s, t, 0.5))),
+            ("VB-01", "Skirt vibration", "mm/s", "V08", "high", lambda p: 5, lambda p: 9, lambda p, r, t, s: 1.2 + 0.02 * r + abs(_n(s, t, 0.15))),
+            ("PSV-01", "Relief valve leakage", "%", "V09", "high", lambda p: 3, lambda p: 8, lambda p, r, t, s: 0.2 + p["psv_test_age_years"] * 0.3 + 0.05 * r + abs(_n(s, t, 0.1))),
+            ("LV-01", "Level", "%", "V04", "high", lambda p: 85, lambda p: 95, lambda p, r, t, s: 60 + 10 * math.sin(t / 30) + _n(s, t, 0.5))]
+
+
+SETS = {"pipeline": pipeline_sensors, "bridge": bridge_sensors, "engine": engine_sensors, "tank": tank_sensors, "turbine": turbine_sensors, "dam": dam_sensors, "vessel": vessel_sensors}
 DEFAULT_PARAMS = {"pipeline": E.DEFAULTS}
 
 

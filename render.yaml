@@ -7,3 +7,8 @@ services:
     envVars:
       - key: ADMIN_KEY
         generateValue: true   # Render creates a random key; see it under Environment
+      # Firebase web config (public values; see FIREBASE_SETUP.md). Leave empty to run in guest-only mode.
+      - {key: FIREBASE_API_KEY, sync: false}
+      - {key: FIREBASE_AUTH_DOMAIN, sync: false}
+      - {key: FIREBASE_PROJECT_ID, sync: false}
+      - {key: FIREBASE_APP_ID, sync: false}

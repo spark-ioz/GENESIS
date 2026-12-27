@@ -11,6 +11,7 @@ export default function Reports() {
   const yrs = [0, 3, 5, 10, YEARS];
   const csv = () => download(`genesis-${meta.id}-report.csv`, ['year,mean_risk_pct,worst_risk_pct,best_risk_pct', ...r.timeline.map((t: any) => [t.year, t.network_risk, t.worst_risk, t.best_risk].join(','))].join('\n'));
   return <div className="page">
+    <div className="printhead"><span>GENESIS · CONDITION REPORT</span><span>{meta.title} · {new Date().toLocaleDateString()}</span></div>
     <PageHead title="Condition report" sub={`${meta.title} · ${new Date().toLocaleDateString(undefined, { dateStyle: 'long' })}`}>
       <button className="btn" onClick={csv}><Download />Timeline CSV</button><button className="btn pri" onClick={() => window.print()}><Printer />Print / PDF</button></PageHead>
     <Card title="Summary" sub={`Overall state: ${k.state.toLowerCase()}`}>

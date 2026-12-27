@@ -7,7 +7,7 @@ const EFF: Record<string, string> = { high: 'high effort', medium: 'medium effor
 
 export function PlanSummary({ plan, noun }: { plan: any; noun: string }) {
   const c = plan.counts; const top = plan.items.slice(0, 4);
-  return <Card title={`After ${YEARS} years`} sub={top.length ? `${c.rebuild} to rebuild · ${c.repair} to repair · ${c.monitor} to monitor` : `No ${noun} needs action within ${YEARS} years.`}>
+  return <Card title={`After ${YEARS} years`} sub={top.length ? `${c.rebuild} to rebuild · ${c.repair} to repair · ${c.monitor} to monitor${plan.total_cost ? ` · about $${Math.round(plan.total_cost / 1000).toLocaleString()}k` : ''}` : `No ${noun} needs action within ${YEARS} years.`}>
     <div className="list" style={{ gap: 14 }}>{top.map((x: any) => <div key={x.id} className="plan-row">
       <span className="mono muted">{x.id}</span><div><div className="small">{x.name} <span className="muted">· {x.cause}</span></div><div className="muted small">{x.when}</div></div><Pill color={COL[x.status]}>{LBL[x.status].toLowerCase()}</Pill></div>)}</div>
     {top.length > 0 && <div className="row" style={{ marginTop: 18, flexWrap: 'wrap' }}><a className="btn sm" href="#/reports">Full action plan</a><a className="btn sm" href="#/reports">What if I fix it?</a></div>}

@@ -73,6 +73,38 @@ LIB = {
                       repair=["Clean the turbo and replace bearings and seals", "Replace the heat shield and gaskets"],
                       rebuild=["Replace the turbocharger", "Check intake and exhaust for blockage"]),
     },
+    "tank": {
+        "shell_hoop": dict(damage="Shell plates are carrying high stress for their remaining thickness.", prevent=["Lower the maximum fill level until repaired", "Check shell thickness on every course"], repair=["Weld doubler plates on thin areas", "Re-rate the tank to a lower fill height"], rebuild=["Replace the bottom shell courses", "Build a new tank with thicker plate"]),
+        "wall_loss": dict(damage="Corrosion has thinned the shell walls.", prevent=["Recoat the shell and fix coating breaks", "Take thickness readings every five years"], repair=["Patch thin spots with weld overlay", "Replace the worst shell plates"], rebuild=["Replace the shell courses and recoat", "Retire the tank and build a new one"]),
+        "bottom_leak": dict(damage="Corrosion under the floor is about to cause a leak.", prevent=["Drain water from the tank bottom", "Add cathodic protection under the floor", "Run a floor scan at the next outage"], repair=["Patch or replace corroded floor plates", "Install a floor lining"], rebuild=["Replace the whole floor and add a leak-detection layer"]),
+        "buckling": dict(damage="The upper shell has thin margin against wind and vacuum.", prevent=["Keep vents clear and working", "Avoid pumping out faster than the vent allows"], repair=["Add a wind girder or stiffening rings", "Upgrade vents and pressure-vacuum valves"], rebuild=["Replace the top courses with thicker plate"]),
+        "settlement": dict(damage="The foundation is settling unevenly.", prevent=["Survey the ring wall every year", "Keep surface water away from the foundation"], repair=["Jack and level the tank, then grout the ring wall", "Flex connections on nozzles"], rebuild=["Rebuild the foundation on piles or improved ground"]),
+        "roof_corrosion": dict(damage="Roof plates and rafters are corroding.", prevent=["Keep the roof drained and coated", "Inspect rafters at each outage"], repair=["Patch the roof plates and repaint", "Replace corroded rafters"], rebuild=["Replace the whole roof"]),
+    },
+    "turbine": {
+        "blade_fatigue": dict(damage="Blade fatigue life is being used up.", prevent=["Reduce output in high turbulence", "Inspect blade roots and bonds each year"], repair=["Repair cracks and bond lines", "Retrofit stall strips or tuned dampers"], rebuild=["Replace the affected blade"]),
+        "blade_erosion": dict(damage="The leading edges are eroded.", prevent=["Apply protective tape or coating early", "Slow the rotor in heavy rain or hail"], repair=["Fill and recoat the leading edge", "Add edge protection shells"], rebuild=["Replace the blade"]),
+        "drivetrain_life": dict(damage="Gearbox and main bearing are nearing the end of their life.", prevent=["Keep gearbox oil clean and cool", "Trend vibration and oil particle counts"], repair=["Replace bearings and worn gears in the field", "Re-align the drivetrain"], rebuild=["Replace the gearbox or main bearing"]),
+        "generator_insulation": dict(damage="Winding insulation is aging from heat.", prevent=["Clean the cooling circuit", "Avoid long runs at full load in hot weather"], repair=["Rewind or re-insulate the stator", "Fix cooling airflow"], rebuild=["Replace the generator"]),
+        "tower_fatigue": dict(damage="Tower welds and flange bolts are fatiguing.", prevent=["Torque flange bolts on schedule", "Reduce loading in strong turbulence"], repair=["Repair weld cracks and replace bolts", "Repaint to stop corrosion"], rebuild=["Replace the affected tower section"]),
+        "foundation": dict(damage="The foundation has less overturning margin than designed.", prevent=["Check for grout cracks and settlement", "Avoid operating in extreme wind"], repair=["Regrout the base and add anchors", "Repair cracked concrete"], rebuild=["Strengthen or rebuild the foundation"]),
+    },
+    "dam": {
+        "sliding": dict(damage="Resistance to sliding along the foundation is falling.", prevent=["Keep drains clean and working", "Lower the reservoir before floods if possible"], repair=["Install post-tensioned anchors", "Re-drill drains to cut uplift"], rebuild=["Buttress or thicken the dam section"]),
+        "overturning": dict(damage="The dam has less margin against overturning.", prevent=["Control the reservoir level", "Maintain drains to hold uplift down"], repair=["Add anchors or a downstream buttress"], rebuild=["Add mass or rebuild the monolith"]),
+        "toe_compression": dict(damage="High compressive stress is building at the toe.", prevent=["Keep uplift low through drains", "Watch for cracks at the toe"], repair=["Repair spalled concrete and add toe support"], rebuild=["Rebuild the toe with stronger concrete"]),
+        "seepage_piping": dict(damage="Seepage through the foundation is rising.", prevent=["Measure seepage weekly and watch for muddy water", "Keep drains open"], repair=["Curtain grouting and drain renewal", "Add filters at seepage exits"], rebuild=["Build a cut-off wall or new foundation seal"]),
+        "concrete_ageing": dict(damage="Concrete is weakening from freeze-thaw and chemical reaction.", prevent=["Seal the faces and keep them drained", "Core and test the concrete every ten years"], repair=["Patch and seal cracks, apply protective facing"], rebuild=["Replace the weak concrete or add a new facing"]),
+        "flood_capacity": dict(damage="Spillway and gates may not pass a design flood.", prevent=["Test every gate each year", "Remove silt and debris near the intake"], repair=["Refurbish the gates and hoists", "Add emergency power"], rebuild=["Widen the spillway or add a new gated outlet"]),
+    },
+    "vessel": {
+        "hoop_strength": dict(damage="Stress in the shell is high for its remaining wall.", prevent=["Keep operating pressure below the re-rated level", "Check wall thickness on all courses"], repair=["Re-rate to a lower pressure", "Weld overlay on thin areas"], rebuild=["Replace the shell section or the vessel"]),
+        "wall_loss": dict(damage="The wall is close to the minimum required thickness.", prevent=["Add inhibitor or lining", "Survey thickness every two years"], repair=["Weld overlay or a fitness-for-service re-rate"], rebuild=["Replace the shell or the whole vessel"]),
+        "pressure_fatigue": dict(damage="Pressure cycles are using up fatigue life at nozzles and welds.", prevent=["Slow pressure ramps", "Inspect nozzle welds with surface crack tests"], repair=["Grind out cracks and re-weld, then add reinforcement"], rebuild=["Replace nozzles with reinforced forgings"]),
+        "creep": dict(damage="High temperature is causing creep damage.", prevent=["Lower operating temperature", "Check for hot spots and insulation damage"], repair=["Replica metallography and local repair"], rebuild=["Replace creep-damaged sections with creep-resistant steel"]),
+        "support": dict(damage="The support skirt is highly stressed.", prevent=["Keep the skirt coated and dry", "Check anchor bolts"], repair=["Add stiffeners or repair corroded skirt plate"], rebuild=["Replace the skirt"]),
+        "relief": dict(damage="The relief valve is overdue for testing.", prevent=["Test on schedule", "Keep the inlet and outlet lines clear"], repair=["Bench test, repair and reset the valve"], rebuild=["Replace the relief valve and re-size it"]),
+    },
 }
 STATUS = [("rebuild", 70, "high"), ("repair", 45, "medium"), ("monitor", 20, "low")]
 

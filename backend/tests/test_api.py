@@ -80,7 +80,7 @@ def test_surrogate():
 
 def test_assets_bridge_and_engine():
     items = client.get("/api/v1/assets").json()["items"]
-    assert [a["id"] for a in items] == ["pipeline", "bridge", "engine"]
+    assert [a["id"] for a in items] == ["pipeline", "bridge", "engine", "tank", "turbine", "dam", "vessel"]
     for a, n in (("bridge", 14), ("engine", 12)):
         spec = client.get(f"/api/v1/assets/{a}/spec").json()
         assert len(spec["parameters"]) >= 15
@@ -161,3 +161,33 @@ def test_security_headers_and_rate_limit(monkeypatch):
     monkeypatch.setattr(m, "RATE_API", 3); m._hits.clear()
     codes = [client.get("/api/v1/assets").status_code for _ in range(5)]
     assert 429 in codes
+
+
+def test_all_assets_run_and_have_plan_cost():
+    from app import assets
+    for a in assets.ORDER:
+        r = client.post("/api/v1/engine/run", json={"asset": a, "parameters": {}, "horizons_days": [2]})
+        assert r.status_code == 200, a
+        j = r.json()
+        assert len(j["segments"]) >= 8 and 0 <= j["kpis"]["health_index"] <= 100
+        assert "total_cost" in j["plan"]
+        assert client.get(f"/api/v1/sensors/snapshot?asset={a}").status_code in (200, 404)
+
+
+def test_public_config_without_firebase(monkeypatch):
+    for k in ("FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_PROJECT_ID", "FIREBASE_APP_ID"):
+        monkeypatch.delenv(k, raising=False)
+    assert client.get("/api/v1/config").json() == {"firebase": None}
+    monkeypatch.setenv("FIREBASE_API_KEY", "k"); monkeypatch.setenv("FIREBASE_AUTH_DOMAIN", "d"); monkeypatch.setenv("FIREBASE_PROJECT_ID", "p"); monkeypatch.setenv("FIREBASE_APP_ID", "a")
+    assert client.get("/api/v1/config").json()["firebase"]["projectId"] == "p"
+
+
+def test_select_inputs_work_for_every_asset():
+    from app import assets
+    for a in assets.ORDER:
+        sp = client.get(f"/api/v1/assets/{a}/spec").json()
+        base = {s["key"]: s["options"][0]["id"] for s in sp["selects"]}
+        alt = {s["key"]: s["options"][-1]["id"] for s in sp["selects"]}
+        r1 = client.post("/api/v1/engine/run", json={"asset": a, "parameters": base, "horizons_days": [2]})
+        r2 = client.post("/api/v1/engine/run", json={"asset": a, "parameters": alt, "horizons_days": [2]})
+        assert r1.status_code == 200 and r2.status_code == 200, a

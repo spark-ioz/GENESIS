@@ -33,6 +33,8 @@ export const riskColor = (r: number) => (r < 20 ? '#3ecf8e' : r < 45 ? '#ffb020'
 const rustLevel = (r: number) => (r < 8 ? 0 : r < 30 ? 1 : r < 60 ? 2 : 3);
 
 export function buildNetwork(design?: Record<string, any>) {
+  const COATTINT: Record<string, string> = { none: '#d9b9a0', coal_tar: '#9a8472', fbe: '#c9e0d6', '3lpe': '#b9bcc2' };
+  const coatTint = new THREE.Color(COATTINT[String(design?.coating ?? '')] ?? '#ffffff');
   const dk = design?.outer_diameter_mm ? Math.min(1.35, Math.max(0.7, Math.sqrt(Number(design.outer_diameter_mm) / 900))) : 1;
   const root = new THREE.Group();
   root.name = 'network';
@@ -166,7 +168,7 @@ export function buildNetwork(design?: Record<string, any>) {
     const set = pipeTex(len, R);
     const mat = new THREE.MeshPhysicalMaterial({
       map: set[0].map, bumpMap: set[0].bump, bumpScale: 1.4, roughnessMap: set[0].rough, roughness: 0.9, metalness: 0.62, clearcoat: 0.3, clearcoatRoughness: 0.4,
-      emissive: new THREE.Color('#000'), emissiveIntensity: 0, clippingPlanes: [clip], side: THREE.FrontSide, transparent: false,
+      emissive: new THREE.Color('#000'), emissiveIntensity: 0, clippingPlanes: [clip], side: THREE.FrontSide, transparent: false, color: coatTint,
     }); own(mat);
     const m = mesh(along(new THREE.CylinderGeometry(R, R, len, 56, 1, true), p.axis), mat);
     const center = p.axis === 'x' ? new THREE.Vector3(mid, 0, 0) : new THREE.Vector3(p.fixed, 0, mid);

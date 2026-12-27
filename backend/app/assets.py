@@ -1,10 +1,14 @@
 from . import engine as pipe
 from .bridge import BRIDGE
 from .core import Asset
+from .dam import DAM
 from .machine import ENGINE
+from .tank import TANK
+from .turbine import TURBINE
+from .vessel import VESSEL
 
-ASSETS: dict[str, Asset] = {"bridge": BRIDGE, "engine": ENGINE}
-ORDER = ["pipeline", "bridge", "engine"]
+ASSETS: dict[str, Asset] = {"bridge": BRIDGE, "engine": ENGINE, "tank": TANK, "turbine": TURBINE, "dam": DAM, "vessel": VESSEL}
+ORDER = ["pipeline", "bridge", "engine", "tank", "turbine", "dam", "vessel"]
 
 
 def listing():

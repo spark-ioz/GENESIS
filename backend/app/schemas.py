@@ -20,12 +20,10 @@ class SimulationRequest(BaseModel):
     @field_validator("parameters")
     @classmethod
     def validate_parameters(cls, value):
+        # numbers, or short strings for select inputs (the engine checks them against the asset spec)
         for k, v in value.items():
-            if k in ("material", "coating", "fuel"):
-                if not isinstance(v, str):
-                    raise ValueError(f"{k} must be a string")
-            elif isinstance(v, bool) or not isinstance(v, (int, float)):
-                raise ValueError(f"{k} must be a number")
+            if isinstance(v, bool) or not isinstance(v, (int, float, str)) or (isinstance(v, str) and len(v) > 64):
+                raise ValueError(f"{k} must be a number or a short text option")
         return value
 
 

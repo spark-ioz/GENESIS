@@ -34,6 +34,14 @@ UNCERTAIN = {
                    traffic_load_kn_m=("rel", .10), river_velocity_m_s=("rel", .15), bridge_age_years=("rel", .04)),
     "engine": dict(soot_pct=("rel", .25), vibration_mm_s=("rel", .20), sulfur_ppm=("rel", .25), running_hours=("rel", .05), cooling_eff_pct=("abs", 3),
                    exhaust_temp_c=("rel", .03), load_pct=("rel", .06), oil_hours=("rel", .10)),
+    "tank": dict(shell_corr_mm_yr=("rel", .30), bottom_corr_mm_yr=("rel", .35), coating_loss_pct=("abs", 8), water_bottom_mm=("rel", .30), settlement_mm=("rel", .20),
+                 wind_speed_m_s=("rel", .10), tank_age_years=("rel", .03), soil_resistivity_ohm_m=("rel", .30)),
+    "turbine": dict(mean_wind_m_s=("rel", .08), turbulence_pct=("rel", .15), blade_erosion_pct=("rel", .25), gearbox_oil_temp_c=("rel", .06), oil_iso_code=("abs", 1),
+                    generator_winding_c=("rel", .05), vibration_mm_s=("rel", .25), tower_coating_loss_pct=("abs", 8)),
+    "dam": dict(drain_eff_pct=("abs", 8), cohesion_kpa=("rel", .25), friction_angle_deg=("rel", .06), seepage_lps=("rel", .30), concrete_mpa=("rel", .08),
+                flood_surge_m=("rel", .30), gate_condition_pct=("abs", 5), silt_depth_m=("rel", .25)),
+    "vessel": dict(corr_rate_mm_yr=("rel", .35), weld_flaw_mm=("rel", .30), operating_pressure_bar=("rel", .04), operating_temp_c=("rel", .03), cycles_per_day=("rel", .20),
+                   pressure_swing_pct=("rel", .15), psv_test_age_years=("rel", .20), vessel_age_years=("rel", .03)),
 }
 
 
@@ -93,6 +101,52 @@ def _fixes(asset: str, p: dict, spec: dict):
             ("traffic", "Limit heavy vehicles", "Posts a weight limit and diverts the heaviest trucks.", 15_000, lambda q: (_mul(q, "heavy_pct", .5, spec), _mul(q, "traffic_load_kn_m", .85, spec))),
             ("inspect", "Detailed inspection", "Full survey of the structure and foundations.", 25_000 * s, lambda q: _set(q, "inspection_age_years", 0, spec)),
         ]
+    if asset == "tank":
+        s = (float(p["diameter_m"]) / 30.0) ** 2 * (float(p["height_m"]) / 14.0)
+        return [
+            ("coat", "Blast and recoat the shell", "Removes rust and applies a new coating so shell walls stop thinning.", 180_000 * s, lambda q: (_set(q, "coating_loss_pct", 0, spec), _mul(q, "shell_corr_mm_yr", .5, spec))),
+            ("floor", "Line the tank floor", "Applies a glass-flake lining to the bottom plate to stop leaks.", 260_000 * s, lambda q: _mul(q, "bottom_corr_mm_yr", .2, spec)),
+            ("water", "Drain water and fix the sump", "Removes the water layer that drives pitting on the floor.", 12_000, lambda q: (_set(q, "water_bottom_mm", 0, spec), _mul(q, "bottom_corr_mm_yr", .7, spec))),
+            ("cp", "Install floor cathodic protection", "Protects the underside of the floor from soil corrosion.", 140_000 * s, lambda q: (_mul(q, "bottom_corr_mm_yr", .35, spec), _mul(q, "soil_resistivity_ohm_m", 1.6, spec))),
+            ("girder", "Add wind girder and vent upgrade", "Stiffens the upper shell against wind and vacuum.", 90_000 * s, lambda q: (_mul(q, "wind_speed_m_s", .8, spec), _set(q, "vacuum_kpa", 0.05, spec))),
+            ("level", "Re-level the foundation", "Jacks the tank and grouts the ring wall to stop settlement.", 320_000 * s, lambda q: (_mul(q, "settlement_mm", .3, spec), _mul(q, "settlement_rate_mm_yr", .2, spec))),
+            ("inspect", "Out-of-service inspection", "Cleans the tank and surveys every plate.", 70_000 * s, lambda q: _set(q, "inspection_age_years", 0, spec)),
+        ]
+    if asset == "turbine":
+        k = (float(p["rated_power_kw"]) / 3000.0) ** 0.8
+        return [
+            ("edge", "Repair blade edges and add coating", "Fills eroded edges and adds protective tape or coating.", 45_000 * k, lambda q: _mul(q, "blade_erosion_pct", .2, spec)),
+            ("oil", "Gearbox oil flush and filter upgrade", "Fresh oil and finer filtration protect gears and bearings.", 18_000 * k, lambda q: (_set(q, "oil_iso_code", 15, spec), _mul(q, "gearbox_oil_temp_c", .93, spec))),
+            ("gearbox", "Replace the gearbox", "New gearbox and alignment, which resets gear life.", 520_000 * k, lambda q: (_set(q, "oil_iso_code", 15, spec), _mul(q, "vibration_mm_s", .5, spec), _mul(q, "turbine_age_years", .8, spec))),
+            ("cool", "Service generator cooling", "Cleans the cooler and fixes airflow to lower winding temperature.", 22_000 * k, lambda q: _mul(q, "generator_winding_c", .9, spec)),
+            ("tower", "Repaint tower and torque flange bolts", "Restores protection and bolt preload on the tower.", 60_000 * k, lambda q: (_set(q, "tower_coating_loss_pct", 0, spec), _mul(q, "turbulence_pct", .97, spec))),
+            ("balance", "Re-align drivetrain and balance rotor", "Cuts vibration through the drivetrain.", 28_000 * k, lambda q: _mul(q, "vibration_mm_s", .45, spec)),
+            ("inspect", "Full rope-access inspection", "Inspects blades, tower and nacelle.", 15_000 * k, lambda q: _set(q, "inspection_age_years", 0, spec)),
+        ]
+    if asset == "dam":
+        s = (float(p["dam_height_m"]) / 60.0) ** 1.6
+        return [
+            ("drains", "Clean and re-drill foundation drains", "Lowers uplift pressure under the dam.", 350_000 * s, lambda q: (_set(q, "drain_eff_pct", max(q["drain_eff_pct"], 90), spec), _mul(q, "seepage_lps", .6, spec))),
+            ("grout", "Curtain grouting", "Seals foundation cracks to cut seepage and piping.", 900_000 * s, lambda q: (_mul(q, "seepage_lps", .4, spec), _mul(q, "cohesion_kpa", 1.1, spec))),
+            ("gates", "Refurbish spillway gates", "New seals, rollers and hoists so gates open fully.", 450_000 * s, lambda q: _set(q, "gate_condition_pct", 98, spec)),
+            ("silt", "Dredge silt near the intake", "Restores flow capacity and reduces loads.", 600_000 * s, lambda q: _mul(q, "silt_depth_m", .25, spec)),
+            ("anchor", "Post-tensioned anchors", "Anchors the dam body to the rock for sliding and overturning.", 2_200_000 * s, lambda q: (_mul(q, "cohesion_kpa", 1.5, spec), _mul(q, "friction_angle_deg", 1.04, spec))),
+            ("spill", "Widen the spillway", "Adds discharge capacity for extreme floods.", 3_000_000 * s, lambda q: _mul(q, "spillway_ratio", 1.35, spec)),
+            ("level", "Lower the normal reservoir level", "Cuts water load at the cost of stored water.", 0, lambda q: _mul(q, "reservoir_pct", .92, spec)),
+            ("inspect", "Dive and drone inspection with cores", "Surveys concrete and takes strength samples.", 120_000 * s, lambda q: _set(q, "inspection_age_years", 0, spec)),
+        ]
+    if asset == "vessel":
+        s = (float(p["diameter_mm"]) / 1800.0) * (float(p["length_m"]) / 8.0) ** 0.7
+        return [
+            ("inhibit", "Add corrosion inhibitor and coating", "Slows wall loss inside the vessel.", 40_000 * s, lambda q: _mul(q, "corr_rate_mm_yr", .4, spec)),
+            ("weld", "Repair weld flaws", "Grinds out and re-welds defects, then re-tests.", 55_000 * s, lambda q: _mul(q, "weld_flaw_mm", .1, spec)),
+            ("psv", "Test and recertify relief valve", "Bench test and reset the relief valve.", 6_000, lambda q: _set(q, "psv_test_age_years", 0, spec)),
+            ("soft", "Soften pressure swings", "Slower ramps and controls so cycles hurt less.", 25_000, lambda q: (_mul(q, "pressure_swing_pct", .6, spec), _mul(q, "cycles_per_day", .8, spec))),
+            ("temp", "Lower operating temperature", "A cooler duty slows creep.", 0, lambda q: _mul(q, "operating_temp_c", .93, spec)),
+            ("derate", "Re-rate to lower pressure", "Lowers operating pressure and keeps the vessel in service.", 15_000, lambda q: _mul(q, "operating_pressure_bar", .85, spec)),
+            ("inspect", "Internal inspection and thickness survey", "Opens the vessel and surveys all plates.", 30_000 * s, lambda q: _set(q, "inspection_age_years", 0, spec)),
+            ("replace", "Replace the vessel", "New vessel, which resets age and wall loss.", 650_000 * s, lambda q: (_set(q, "vessel_age_years", 1, spec), _set(q, "weld_flaw_mm", 0, spec), _set(q, "psv_test_age_years", 0, spec))),
+        ]
     k = (float(p["rated_power_kw"]) / 1500.0) ** 0.7
     return [
         ("oil", "Oil change, filter and soot clean-out", "Fresh oil and filters protect liners and bearings.", 12_000 * k, lambda q: (_set(q, "oil_hours", 0, spec), _mul(q, "soot_pct", .4, spec), _mul(q, "filter_dp_kpa", .3, spec))),
@@ -131,3 +185,20 @@ def what_if(asset: str, raw, chosen: list[str] | None = None) -> dict:
                         mean_before=[round(float(x), 2) for x in r0.mean(axis=0)], mean_after=[round(float(x), 2) for x in r1.mean(axis=0)])
     return dict(asset=asset, years=YEARS, before=before, fixes=rows, combined=combined,
                 note="Costs are rough planning figures (about ±50 %), not quotes. Risk figures come from the screening model.")
+
+
+# rough lifetime cost of the action plan: share of the replacement value of the asset
+COST_SHARE = {"rebuild": 1.0, "repair": 0.18, "monitor": 0.03}
+
+
+def plan_cost(asset: str, raw, plan: dict) -> dict:
+    """Adds an estimated cost (USD) to each plan item and a total. Screening-level only."""
+    base = _norm(asset, raw)
+    capital = max(f[3] for f in _fixes(asset, base, _spec(asset)))
+    n = max(1, sum(plan["counts"].values()))
+    total = 0.0
+    for it in plan["items"]:
+        c = capital / n * COST_SHARE.get(it["status"], 0)
+        it["cost"] = round(c, -2); total += c
+    plan["total_cost"] = round(total, -3); plan["capital_value"] = round(capital, -3)
+    return plan

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, Bot, Boxes, ChevronDown, Moon, Search, Sun, AlertTriangle, RotateCcw, ChevronLeft, Cog, Cuboid, FileText, Landmark, Layers, LayoutDashboard, LineChart, Menu, PenTool, Pin, PinOff, Play, Settings as SettingsIcon, SlidersHorizontal, Waypoints } from 'lucide-react';
+import { FolderOpen, Cylinder, Dam, Fan, Gauge, Activity, Bot, Boxes, ChevronDown, Moon, Search, Sun, AlertTriangle, RotateCcw, ChevronLeft, Cog, Cuboid, FileText, Landmark, Layers, LayoutDashboard, LineChart, Menu, PenTool, Pin, PinOff, Play, Settings as SettingsIcon, SlidersHorizontal, Waypoints } from 'lucide-react';
 import { Glass } from './ui';
 import Palette, { type Cmd } from './Palette';
 import { useStore, type AssetId } from './store';
@@ -13,15 +13,19 @@ import Library from './pages/Library';
 import Assistant from './pages/Assistant';
 import Reports from './pages/Reports';
 import SettingsPage from './pages/Settings';
+import Tour from './Tour';
+import Island from './Island';
+import Projects from './pages/Projects';
+import { AccountButton, LoginModal } from './Account';
 
 const NAV: { group: string; items: { id: string; label: string; icon: any; children?: boolean; toggle?: boolean }[] }[] = [
   { group: 'Overview', items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'design', label: 'Design Studio', icon: PenTool }, { id: 'workspace', label: '3D Workspace', icon: Cuboid }, { id: 'assets', label: 'Assets', icon: Layers, children: true }] },
   { group: 'Analysis', items: [{ id: 'simulation', label: 'Simulation', icon: SlidersHorizontal }, { id: 'forecast', label: 'Forecast', icon: LineChart }, { id: 'sensors', label: 'Sensors & Alerts', icon: Activity }, { id: 'reports', label: 'Reports', icon: FileText }] },
-  { group: 'Tools', items: [{ id: 'library', label: 'Model Library', icon: Boxes }, { id: 'assistant', label: 'Assistant', icon: Bot }, { id: 'theme', label: 'Light mode', icon: Moon, toggle: true }, { id: 'settings', label: 'Settings', icon: SettingsIcon }] },
+  { group: 'Tools', items: [{ id: 'projects', label: 'Projects', icon: FolderOpen }, { id: 'library', label: 'Model Library', icon: Boxes }, { id: 'assistant', label: 'Assistant', icon: Bot }, { id: 'theme', label: 'Light mode', icon: Moon, toggle: true }, { id: 'settings', label: 'Settings', icon: SettingsIcon }] },
 ];
 const FLAT_ITEMS = NAV.flatMap((g) => g.items).filter((i) => !i.children && !i.toggle);
 const FLAT = NAV.flatMap((g) => g.items).filter((i) => !i.children && !i.toggle);
-const ASSETS: [AssetId, string, any][] = [['pipeline', 'Pipeline', Waypoints], ['bridge', 'Bridge', Landmark], ['engine', 'Engine', Cog]];
+const ASSETS: [AssetId, string, any][] = [['pipeline', 'Pipeline', Waypoints], ['bridge', 'Bridge', Landmark], ['engine', 'Engine', Cog], ['tank', 'Tank', Cylinder], ['turbine', 'Wind turbine', Fan], ['dam', 'Dam', Dam], ['vessel', 'Pressure vessel', Gauge]];
 const route = () => { const h = location.hash.replace('#/', ''); return FLAT.some((i) => i.id === h) ? h : 'dashboard'; };
 const SIDE_W = 290, RAIL_W = 100;
 const lsGet = (k: string, d: boolean) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch { return d; } };
@@ -46,10 +50,9 @@ export default function App() {
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal((v) => !v); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   const sideW = useRef(SIDE_W); sideW.current = rail ? RAIL_W : SIDE_W;
   const showRef = useRef(false); const timer = useRef<number>(0); const pinRef = useRef(pinned); pinRef.current = pinned;
-  const wrap = useRef<HTMLDivElement>(null); const bubRef = useRef<HTMLDivElement>(null); const swRef = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null); const bubRef = useRef<HTMLDivElement>(null);
   const [ind, setInd] = useState<{ top: number; h: number; on: boolean }>({ top: 0, h: 44, on: false }); const indRef = useRef({ top: 0, h: 44 });
-  const [pill, setPill] = useState({ left: 5, width: 100 });
-
+  
   const reveal = useCallback((v: boolean) => { if (showRef.current !== v) { showRef.current = v; setShow(v); } }, []);
   useEffect(() => { const f = () => setPage(route()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   useEffect(() => {
@@ -106,7 +109,6 @@ export default function App() {
     const top = Math.min(old.top, next.top), bottom = Math.max(old.top + old.h, next.top + next.h);
     setInd({ top, h: bottom - top, on: true }); const t = window.setTimeout(() => setInd({ ...next, on: true }), 170); return () => clearTimeout(t);
   }, [page, show]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => { const b = swRef.current?.querySelector<HTMLElement>(`[data-a="${asset}"]`); if (b) setPill({ left: b.offsetLeft, width: b.offsetWidth }); }, [asset]);
 
   const go = (id: string) => { location.hash = `#/${id}`; if (!pinned && window.innerWidth < 900) reveal(false); };
   const togglePin = () => setPinned((p) => { const n = !p; try { localStorage.setItem('genesis-pin', n ? '1' : '0'); } catch { /* ignore */ } if (!n) reveal(false); return n; });
@@ -118,13 +120,14 @@ export default function App() {
     ...ASSETS.map(([id, label, Icon]) => ({ id: `a-${id}`, label: `Switch to ${label}`, group: 'Asset', icon: Icon, hint: asset === id ? 'current' : undefined, keys: 'asset model', run: () => setAsset(id) })),
     { id: 'run', label: 'Run simulation', group: 'Actions', icon: Play, keys: 'compute start', run: () => run(params) },
     { id: 'theme', label: isLight ? 'Switch to dark mode' : 'Switch to light mode', group: 'Actions', icon: isLight ? Moon : Sun, keys: 'theme night day', run: () => setSettings({ theme: isLight ? 'dark' : 'light' }) },
+    { id: 'tour', label: 'Show the quick tour', group: 'Actions', icon: Play, keys: 'help guide welcome intro', run: () => window.dispatchEvent(new Event('genesis-tour')) },
     { id: 'plan', label: 'Show the damage and action plan', group: 'Actions', icon: AlertTriangle, keys: 'repair rebuild damaged parts', run: () => { location.hash = '#/reports'; } },
     { id: 'fix', label: 'What if I fix it?', group: 'Actions', icon: AlertTriangle, keys: 'repair cost fixes planner', run: () => { location.hash = '#/reports'; } },
     { id: 'rail', label: rail ? 'Expand the sidebar' : 'Collapse the sidebar to icons', group: 'Actions', icon: ChevronLeft, keys: 'rail compact', run: () => toggleRail() },
     { id: 'reset', label: 'Reset parameters to defaults', group: 'Actions', icon: RotateCcw, keys: 'default', run: () => resetParams() },
   ];
   const open = alerts.filter((a) => a.status === 'open').length;
-  const View: any = { dashboard: Dashboard, design: Design, workspace: Workspace, simulation: Simulation, forecast: Forecast, sensors: Sensors, library: Library, assistant: Assistant, reports: Reports, settings: SettingsPage }[page] ?? Dashboard;
+  const View: any = { dashboard: Dashboard, design: Design, workspace: Workspace, simulation: Simulation, forecast: Forecast, sensors: Sensors, library: Library, projects: Projects, assistant: Assistant, reports: Reports, settings: SettingsPage }[page] ?? Dashboard;
   const sideOpen = show || pinned; let ix = 0;
 
   return <>
@@ -134,10 +137,7 @@ export default function App() {
     <div ref={handleRef} className={`handle ${near ? 'near' : ''} ${sideOpen ? 'hide' : ''}`}><i /><i /><i /></div>
     <button className="glass iconbtn menubtn" aria-label="Menu" onClick={() => reveal(!showRef.current)}><Menu size={18} /></button>
 
-    <div className="glass switch" ref={swRef} role="tablist" aria-label="Asset">
-      <div className="pill-bg" style={{ left: pill.left, width: pill.width }} />
-      {ASSETS.map(([id, label, Icon]) => <button key={id} data-a={id} className={asset === id ? 'on' : ''} onClick={() => setAsset(id)} role="tab" aria-selected={asset === id}><Icon /><span>{label}</span></button>)}
-    </div>
+    <Island page={page} />
 
     <Glass className={`side ${sideOpen ? 'show' : ''} ${rail ? 'rail' : ''}`}>
       <button className="railbtn" onClick={toggleRail} aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'} title={rail ? 'Expand' : 'Collapse'}><ChevronLeft size={14} style={{ transform: rail ? 'rotate(180deg)' : 'none' }} /></button>
@@ -165,10 +165,12 @@ export default function App() {
               </button>); })}</div>)}
         </div>
         <button className="btn pri runbtn" disabled={running} onClick={() => run(params)} onPointerEnter={showTip('Run simulation')} onPointerLeave={() => setTip(null)}><Play />{!rail && (running ? 'Computing…' : 'Run simulation')}</button>
+        <AccountButton rail={rail} />
         <div className="foot"><span className={`dot ${online ? '' : 'off'}`} /><div className="txt"><b>{online ? 'Engine online' : 'Backend offline'}</b>{result?.model_version ?? 'connecting…'}</div>
           <button className={`iconbtn ${pinned ? 'on' : ''}`} onClick={togglePin} aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar'} title={pinned ? 'Unpin' : 'Keep open'}>{pinned ? <PinOff size={15} /> : <Pin size={15} />}</button></div>
       </div>
     </Glass>
+    <LoginModal /><Tour />
     <Palette open={pal} onClose={() => setPal(false)} cmds={cmds} />
     <div className={`tip glass ${tip && sideOpen ? 'on' : ''}`} style={{ top: tip?.y ?? 0 }}>{tip?.t}</div>
 

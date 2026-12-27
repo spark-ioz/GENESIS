@@ -78,3 +78,14 @@ See `HANDOFF.md` for a short guide to the code and the decisions made so far.
 
 ## Deploy 24/7 (see SECURITY.md)
 See the Dockerfile at the project root. It builds the website and runs the API and the site from one container on `$PORT`. On Render, Railway or Fly.io choose "Docker", point at the repo and deploy.
+
+## Version 20 additions
+- **Seven asset types:** pipeline, bridge, engine, storage tank, wind turbine, dam, pressure vessel, each with its own model, sensors, action plan and 3D scene.
+- **Accounts (optional):** Firebase login with Google or email and password. Guests can explore and simulate; saving needs an account. Setup: `FIREBASE_SETUP.md`. Rules: `firestore.rules`.
+- **Projects page:** save and reopen a design with all inputs.
+- **Your own 3D models:** signed-in users keep `.glb` files (up to 5 MB) permanently in Firestore. Click parts in 3D and link each to a component to see its risk colour.
+- **Inspection data:** Simulation page, "Load inspection data (CSV)". Rows are `parameter,value`; use "CSV template" for the exact names.
+- **Compare designs:** pin A, edit B, see risk over 15 years plus estimated action cost.
+- **Installable app (PWA)**, first-run tour, risk ring on the dashboard, themed print report.
+- Endpoint `GET /api/v1/config` serves the public Firebase config from `FIREBASE_*` env vars.
+- Costs are screening-level estimates (share of the asset's replacement value), not quotes.
