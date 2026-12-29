@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FolderOpen, Cylinder, Dam, Fan, Gauge, Activity, Bot, Boxes, ChevronDown, Moon, Search, Sun, AlertTriangle, RotateCcw, ChevronLeft, Cog, Cuboid, FileText, Landmark, Layers, LayoutDashboard, LineChart, Menu, PenTool, Pin, PinOff, Play, Settings as SettingsIcon, SlidersHorizontal, Waypoints } from 'lucide-react';
+import { FolderOpen, Cylinder, Dam, Fan, Gauge, Activity, Bot, Boxes, ChevronDown, Moon, Search, Sun, AlertTriangle, RotateCcw, ChevronLeft, Cog, Cuboid, FileText, Landmark, Layers, LayoutDashboard, LineChart, Menu, PenTool, Pin, PinOff, Play, Settings as SettingsIcon, SlidersHorizontal, Waypoints, Sparkles } from 'lucide-react';
 import { Glass } from './ui';
 import Palette, { type Cmd } from './Palette';
 import { useStore, type AssetId } from './store';
 import Dashboard from './pages/Dashboard';
 import Design from './pages/Design';
 import Workspace from './pages/Workspace';
+import Realistic from './pages/Realistic';
 import Simulation from './pages/Simulation';
 import Forecast from './pages/Forecast';
 import Sensors from './pages/Sensors';
@@ -13,13 +14,15 @@ import Library from './pages/Library';
 import Assistant from './pages/Assistant';
 import Reports from './pages/Reports';
 import SettingsPage from './pages/Settings';
+import Notice from './Notice';
+import { MailWatcher } from './mail';
 import Tour from './Tour';
 import Island from './Island';
 import Projects from './pages/Projects';
 import { AccountButton, LoginModal } from './Account';
 
 const NAV: { group: string; items: { id: string; label: string; icon: any; children?: boolean; toggle?: boolean }[] }[] = [
-  { group: 'Overview', items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'design', label: 'Design Studio', icon: PenTool }, { id: 'workspace', label: '3D Workspace', icon: Cuboid }, { id: 'assets', label: 'Assets', icon: Layers, children: true }] },
+  { group: 'Overview', items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'design', label: 'Design Studio', icon: PenTool }, { id: 'workspace', label: '3D Workspace', icon: Cuboid }, { id: 'real', label: 'Realistic 3D', icon: Sparkles }, { id: 'assets', label: 'Assets', icon: Layers, children: true }] },
   { group: 'Analysis', items: [{ id: 'simulation', label: 'Simulation', icon: SlidersHorizontal }, { id: 'forecast', label: 'Forecast', icon: LineChart }, { id: 'sensors', label: 'Sensors & Alerts', icon: Activity }, { id: 'reports', label: 'Reports', icon: FileText }] },
   { group: 'Tools', items: [{ id: 'projects', label: 'Projects', icon: FolderOpen }, { id: 'library', label: 'Model Library', icon: Boxes }, { id: 'assistant', label: 'Assistant', icon: Bot }, { id: 'theme', label: 'Light mode', icon: Moon, toggle: true }, { id: 'settings', label: 'Settings', icon: SettingsIcon }] },
 ];
@@ -118,7 +121,7 @@ export default function App() {
   const cmds: Cmd[] = [
     ...FLAT_ITEMS.map((it) => ({ id: `p-${it.id}`, label: it.label, group: 'Go to', icon: it.icon, keys: it.id, run: () => { location.hash = `#/${it.id}`; } })),
     ...ASSETS.map(([id, label, Icon]) => ({ id: `a-${id}`, label: `Switch to ${label}`, group: 'Asset', icon: Icon, hint: asset === id ? 'current' : undefined, keys: 'asset model', run: () => setAsset(id) })),
-    { id: 'run', label: 'Run simulation', group: 'Actions', icon: Play, keys: 'compute start', run: () => run(params) },
+    { id: 'run', label: 'Run simulation', group: 'Actions', icon: Play, keys: 'compute start', run: () => run(params, { notify: true }) },
     { id: 'theme', label: isLight ? 'Switch to dark mode' : 'Switch to light mode', group: 'Actions', icon: isLight ? Moon : Sun, keys: 'theme night day', run: () => setSettings({ theme: isLight ? 'dark' : 'light' }) },
     { id: 'tour', label: 'Show the quick tour', group: 'Actions', icon: Play, keys: 'help guide welcome intro', run: () => window.dispatchEvent(new Event('genesis-tour')) },
     { id: 'plan', label: 'Show the damage and action plan', group: 'Actions', icon: AlertTriangle, keys: 'repair rebuild damaged parts', run: () => { location.hash = '#/reports'; } },
@@ -127,7 +130,7 @@ export default function App() {
     { id: 'reset', label: 'Reset parameters to defaults', group: 'Actions', icon: RotateCcw, keys: 'default', run: () => resetParams() },
   ];
   const open = alerts.filter((a) => a.status === 'open').length;
-  const View: any = { dashboard: Dashboard, design: Design, workspace: Workspace, simulation: Simulation, forecast: Forecast, sensors: Sensors, library: Library, projects: Projects, assistant: Assistant, reports: Reports, settings: SettingsPage }[page] ?? Dashboard;
+  const View: any = { dashboard: Dashboard, design: Design, workspace: Workspace, real: Realistic, simulation: Simulation, forecast: Forecast, sensors: Sensors, library: Library, projects: Projects, assistant: Assistant, reports: Reports, settings: SettingsPage }[page] ?? Dashboard;
   const sideOpen = show || pinned; let ix = 0;
 
   return <>
@@ -164,13 +167,13 @@ export default function App() {
                 <Icon /><span className="lbl">{it.label}</span>{it.id === 'sensors' && open > 0 && <span className="badge">{open}</span>}
               </button>); })}</div>)}
         </div>
-        <button className="btn pri runbtn" disabled={running} onClick={() => run(params)} onPointerEnter={showTip('Run simulation')} onPointerLeave={() => setTip(null)}><Play />{!rail && (running ? 'Computing…' : 'Run simulation')}</button>
+        <button className="btn pri runbtn" disabled={running} onClick={() => run(params, { notify: true })} onPointerEnter={showTip('Run simulation')} onPointerLeave={() => setTip(null)}><Play />{!rail && (running ? 'Computing…' : 'Run simulation')}</button>
         <AccountButton rail={rail} />
         <div className="foot"><span className={`dot ${online ? '' : 'off'}`} /><div className="txt"><b>{online ? 'Engine online' : 'Backend offline'}</b>{result?.model_version ?? 'connecting…'}</div>
           <button className={`iconbtn ${pinned ? 'on' : ''}`} onClick={togglePin} aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar'} title={pinned ? 'Unpin' : 'Keep open'}>{pinned ? <PinOff size={15} /> : <Pin size={15} />}</button></div>
       </div>
     </Glass>
-    <LoginModal /><Tour />
+    <LoginModal /><Tour /><Notice /><MailWatcher />
     <Palette open={pal} onClose={() => setPal(false)} cmds={cmds} />
     <div className={`tip glass ${tip && sideOpen ? 'on' : ''}`} style={{ top: tip?.y ?? 0 }}>{tip?.t}</div>
 

@@ -7,7 +7,6 @@ import { PRESETS, YEARS, useStore } from '../store';
 export default function Simulation() {
   const { asset, meta, spec, params, setParam, setParams, resetParams, result: r, run, running, history, deleteRun, settings } = useStore();
   const groups = useMemo(() => { const g: Record<string, any[]> = {}; spec?.parameters.forEach((p) => (g[p.group] ??= []).push(p)); return g; }, [spec]);
-  if (!spec) return <div className="page"><PageHead title="Simulation" /></div>;
   const exportCsv = () => {
     if (!r) return; const cols = r.segments[0].metrics.map((m: any) => m.label);
     const rows = [['id', 'name', 'zone', 'risk_pct', ...cols, 'governing', 'time_to_50pct_yr'].join(','), ...r.segments.map((s: any) => [s.id, `"${s.name}"`, `"${s.zone}"`, s.risk, ...s.metrics.map((m: any) => m.value), s.governing, s.rul_years].join(','))];
@@ -19,6 +18,7 @@ export default function Simulation() {
   }, [history]);
   const t = r?.tiles ?? [];
   const fileRef = useRef<HTMLInputElement>(null); const [imp, setImp] = useState<string>('');
+  if (!spec) return <div className="page"><PageHead title="Simulation" /></div>;
   const importCsv = async (f: File) => {
     const rows = (await f.text()).split(/\r?\n/).map((l) => l.split(',').map((x) => x.trim().replace(/^"|"$/g, ''))).filter((r2) => r2.length >= 2 && r2[0]);
     const next: Record<string, any> = { ...params }; let ok = 0; const bad: string[] = [];
@@ -37,7 +37,7 @@ export default function Simulation() {
   return <div className="page">
     <PageHead title="Simulation" sub={`${spec.parameters.length + spec.selects.length} input factors. ${settings.live ? 'Results update as you edit.' : 'Press Run to update.'}`}>
       <button className="btn" onClick={resetParams}><RotateCcw />Reset</button><button className="btn" onClick={exportCsv} disabled={!r}><Download />Export</button>
-      <button className="btn pri" onClick={() => run(params)} disabled={running}><Play />{running ? 'Computing…' : 'Run'}</button>
+      <button className="btn pri" onClick={() => run(params, { notify: true })} disabled={running}><Play />{running ? 'Computing…' : 'Run'}</button>
     </PageHead>
     <div className="row" style={{ flexWrap: 'wrap', marginBottom: 22 }}>{Object.entries(PRESETS[asset]).map(([id, p]) => <button key={id} className="chip" title={p.note} onClick={() => setParams(p.p)}>{p.label}</button>)}</div>
     <div className="row" style={{ flexWrap: 'wrap', marginBottom: 18, gap: 10 }}>

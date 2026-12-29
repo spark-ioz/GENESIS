@@ -191,3 +191,39 @@ def test_select_inputs_work_for_every_asset():
         r1 = client.post("/api/v1/engine/run", json={"asset": a, "parameters": base, "horizons_days": [2]})
         r2 = client.post("/api/v1/engine/run", json={"asset": a, "parameters": alt, "horizons_days": [2]})
         assert r1.status_code == 200 and r2.status_code == 200, a
+
+
+def test_email_alert_flow(monkeypatch):
+    from app import mailer
+    mailer._sent.clear()
+    r = client.post("/api/v1/mail/alert", json={"to": "a@b.co", "asset": "engine", "headline": "x", "lines": []})
+    assert r.status_code == 503  # not configured
+    for k, v in dict(SMTP_HOST="h", SMTP_USER="u@x.co", SMTP_PASSWORD="p").items():
+        monkeypatch.setenv(k, v)
+    got = []
+    monkeypatch.setattr(mailer, "send", lambda to, s, t, h: got.append((to, s, h)))
+    body = {"to": "Me@Example.com", "asset": "engine", "level": "critical", "headline": "Bearing oil film fails", "lines": ["<b>x</b>"], "key": "k1"}
+    assert client.post("/api/v1/mail/alert", json=body).json()["sent"] is True
+    assert got and got[0][0] == "me@example.com" and "CRITICAL" in got[0][1] and "&lt;b&gt;" in got[0][2]
+    assert client.post("/api/v1/mail/alert", json=body).json()["sent"] is False  # same alert, repeated
+    assert client.post("/api/v1/mail/alert", json={**body, "to": "not-an-email"}).status_code == 422
+    assert client.post("/api/v1/mail/alert", json={**body, "asset": "nope"}).status_code == 404
+    assert client.post("/api/v1/mail/alert", json={**body, "level": "test", "key": "t"}).json()["sent"] is True
+    mailer._sent.clear()
+
+
+def test_mail_providers(monkeypatch):
+    from app import mailer
+    for k in ("BREVO_API_KEY", "RESEND_API_KEY", "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM", "SMTP_PORT"):
+        monkeypatch.delenv(k, raising=False)
+    assert mailer.provider() == "" and not mailer.configured()
+    monkeypatch.setenv("SMTP_PORT", "")            # blank values must not crash
+    monkeypatch.setenv("RESEND_API_KEY", "re_x"); assert mailer.provider() == "resend"
+    monkeypatch.setenv("BREVO_API_KEY", "b"); assert mailer.provider() == "resend"   # brevo also needs MAIL_FROM
+    monkeypatch.setenv("MAIL_FROM", "GENESIS <me@x.co>"); assert mailer.provider() == "brevo"
+    calls = []
+    monkeypatch.setattr(mailer, "_post", lambda url, h, b: calls.append((url, h, b)))
+    mailer.send("to@x.co", "S", "T", "<p>H</p>")
+    assert calls[0][0].startswith("https://api.brevo.com") and calls[0][2]["sender"] == {"name": "GENESIS", "email": "me@x.co"}
+    monkeypatch.delenv("BREVO_API_KEY"); mailer.send("to@x.co", "S", "T", "<p>H</p>")
+    assert calls[1][0].startswith("https://api.resend.com") and calls[1][1]["Authorization"] == "Bearer re_x"

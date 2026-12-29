@@ -55,3 +55,34 @@ Island contents use a fixed-width layout so they no longer shift while it opens.
 
 ## v26
 Island ring: front neighbours pulled closer to the selected model. Collapsed sidebar: search, icons, run button and account share one centre line (scrollbar hidden in rail).
+
+## v27 - island alerts and panes
+- `Island.tsx` rewritten: resting pill unchanged; model ring is page 1 (left/right swipe turns it); up/down two-finger swipe (or drag, Up/Down keys, tabs) moves through 3D view, Risk, Alerts, Actions. Leaving the island resets to the ring.
+- Alerts: open sensor alarms (current model) plus forecast risk >= 70% at the end of the horizon (all models, from RUN_CACHE). A new alert on the current model makes the pill expand for 2 s. Red dot on a model in the ring when it has alerts.
+- `three/mini.ts`: small wireframe stand-in scenes for the 3D view (4 parts per model = its four most at-risk segments, pulsing red/amber).
+- Smoother open/close: transform-centred, spring-like easing, staggered content fade.
+
+## v28 - Realistic 3D page
+- New nav page "Realistic 3D" (`pages/Realistic.tsx`, `three/real/*`): detailed procedural scenes for all 7 assets (sky, shadows, PBR + rust shader, depth of field, grain). Weathering and the part list follow the live forecast risk (parts matched by name to `result.segments`, years slider uses `risk_series`). The existing 3D Workspace is unchanged.
+- Pipeline scene upgraded (cut-away with water, road, trees, rocks).
+
+## v29 - looped pipe network in Realistic 3D
+- Pipeline scene rebuilt as a gridded network: trunk main plus two ring mains and four cross links (six cycles), junction bodies, flanged joints, gate valves with handwheels, hydrants/air valve/flushing outlet/meter box fed by laterals, pump house, storage tank, road, trees. The four risk parts are the cross links E-2, C-2, A-2, F-2 with their fittings.
+
+- run.bat now builds the website first (installs node modules when missing), so a new zip never shows {"detail":"Not Found"} locally. Needs Node.js.
+
+## v31 - simulation inside Realistic 3D
+- Realistic 3D page: "Run simulation" panel (all inputs, Run/Reset), live "Error check" from kpis.safety_factors (SF<1 fails, <1.5 low margin) plus diagnostics. Dark text on light panels; Low graphics is the default (DOF off). Labels toggle; engineering tags, flow arrows, thrust blocks, dismantling joints and CP posts on the pipeline; injection lines, header tank, doors, mounts on the engine.
+
+## v32: email alerts and easy-English notice
+- `backend/app/mailer.py`, `/api/v1/mail/status`, `/api/v1/mail/alert` (SMTP via env, caps, dedupe). See `EMAIL_SETUP.md`.
+- `frontend/src/plain.ts` (plain-English summary and danger detection), `Notice.tsx` (card after a user-pressed Run), `mail.tsx` (MailWatcher + prefs), Settings "Email alerts" card.
+- `run(params, {notify:true})` is how Run buttons ask for the notice (live recompute does not).
+- Fixed: Simulation page crashed on direct reload (early return before a hook).
+
+## v33: island fixes
+- Island wheel listener and mini 3D renderer are now tied to `show` (page in SHOW_ON). Before, starting on a page without the island (Settings, Assets...) left the swipe dead, and returning to an island page left the 3D pane attached to a removed canvas (blank).
+- Swipe up/down: one swipe = one page; touchpad inertia ignored until the wheel is quiet; line-mode wheels handled. ResizeObserver keeps the 3D canvas sized.
+
+## v34: email works on free Render
+- Render free blocks SMTP ports (25/465/587). `mailer.py` now supports HTTPS APIs: Brevo (`BREVO_API_KEY` + `MAIL_FROM`), Resend (`RESEND_API_KEY`), else SMTP. Blank env values are treated as unset. Test email is sent immediately and shows the real error (502).

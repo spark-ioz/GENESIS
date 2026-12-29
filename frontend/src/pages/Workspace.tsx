@@ -138,7 +138,7 @@ export default function Workspace() {
             <div className="muted small">Average risk today</div>
             <div className="num" style={{ fontSize: 32, fontWeight: 300, letterSpacing: '-.04em', color: meanNow != null ? tone(meanNow) : undefined }}>{base0.current != null && meanNow != null && Math.abs(meanNow - base0.current) > 0.05 && <span className="muted" style={{ fontSize: 18 }}>{fmt(base0.current)}% → </span>}{meanNow != null ? fmt(meanNow) : '–'}%</div>
             <div className="muted small">Worst: {result?.kpis?.worst_segment ?? '–'}{running ? ' · updating…' : ''}</div></div>
-          <div className="row" style={{ marginTop: 12 }}><button className="btn sm" onClick={() => { resetParams(); }}><RotateCcw />Reset</button>{!settings.live && <button className="btn sm pri" onClick={() => run(params)}>Run</button>}</div>
+          <div className="row" style={{ marginTop: 12 }}><button className="btn sm" onClick={() => { resetParams(); }}><RotateCcw />Reset</button>{!settings.live && <button className="btn sm pri" onClick={() => run(params, { notify: true })}>Run</button>}</div>
         </div>}
         {tab === 'inspect' && (seg ? <>
           <div className="sel-head"><div className="kick">{nounCap} · {seg.zone}</div><b>{seg.id} <span className="muted" style={{ fontWeight: 400, fontSize: 15 }}>{seg.name}</span></b><div style={{ marginTop: 10 }}><Pill color={tone(risks[seg.index])}>{stateLabel(risks[seg.index]).toLowerCase()} · {fmt(risks[seg.index])}%</Pill></div></div>

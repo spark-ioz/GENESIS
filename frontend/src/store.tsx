@@ -70,7 +70,7 @@ export const PRESETS: Record<AssetId, Record<string, Preset>> = {
 interface Store {
   asset: AssetId; setAsset(a: AssetId): void; assets: any[]; meta: any;
   spec: Spec | null; params: Record<string, any>; setParam(k: string, v: any): void; setParams(p: Record<string, any>): void; resetParams(): void;
-  result: any; run(p?: Record<string, any>): Promise<any>; running: boolean; error: string | null; online: boolean;
+  result: any; run(p?: Record<string, any>, o?: { notify?: boolean }): Promise<any>; notice: { r: any; t: number } | null; dismissNotice(): void; running: boolean; error: string | null; online: boolean;
   history: any[]; refreshHistory(): void; deleteRun(id: string): void;
   sensors: any | null; alerts: any[]; refreshAlerts(): void; sensorHistory: Record<string, number[]>;
   models: any[]; addExtraModel(m: any): void; refreshModels(): void; activeModel: string; setActiveModel(id: string): void;
@@ -105,11 +105,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refreshAlerts = useCallback(() => { get('/api/v1/alerts').then((d) => setAlerts(d.items)).catch(() => {}); }, []);
   const refreshModels = useCallback(() => { get('/api/v1/models').then((d) => setModels(d.items)).catch(() => {}); }, []);
 
-  const run = useCallback(async (p?: Record<string, any>) => {
+  const [notice, setNotice] = useState<{ r: any; t: number } | null>(null); const dismissNotice = useCallback(() => setNotice(null), []);
+  const run = useCallback(async (p?: Record<string, any>, o?: { notify?: boolean }) => {
     const id = ++seq.current; setRunning(true); setError(null);
     try {
       const r = await send('/api/v1/engine/run', 'POST', { asset, parameters: p ?? params, horizons_days: HOR });
-      if (id === seq.current) { setResult(r); remember(asset, r); setOnline(true); refreshHistory(); }
+      if (id === seq.current) { setResult(r); remember(asset, r); setOnline(true); refreshHistory(); if (o?.notify) setNotice({ r, t: Date.now() }); }
       return r;
     } catch (e: any) { if (id === seq.current) { setError(e.message); setOnline(false); } return null; }
     finally { if (id === seq.current) setRunning(false); }
@@ -162,7 +163,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const meta = result?.asset ?? assets.find((a) => a.id === asset) ?? spec?.asset ?? { id: asset, label: asset, noun: 'section', nouns: 'sections', limit_states: {} };
 
   const value = useMemo<Store>(() => ({
-    asset, setAsset, assets, meta, spec, params, setParam, setParams, resetParams, result, run, running, error, online, history, refreshHistory, deleteRun, sensors, alerts, refreshAlerts, sensorHistory,
+    asset, setAsset, assets, meta, spec, params, setParam, setParams, resetParams, result, run, notice, dismissNotice, running, error, online, history, refreshHistory, deleteRun, sensors, alerts, refreshAlerts, sensorHistory,
     models: [...models, ...extra], addExtraModel, refreshModels, activeModel, setActiveModel: setActive, settings, setSettings,
   }), [asset, setAsset, assets, meta, spec, params, setParam, setParams, resetParams, result, run, running, error, online, history, refreshHistory, deleteRun, extra, addExtraModel, sensors, alerts, refreshAlerts, sensorHistory, models, refreshModels, activeModel, settings, setSettings]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

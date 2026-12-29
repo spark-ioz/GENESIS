@@ -3,14 +3,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import assets, engine, insight, sensors, storage, surrogate
+from . import assets, engine, insight, mailer, sensors, storage, surrogate
 from .ai import answer_question
-from .schemas import AIRequest, FixRequest, SimulationRequest
+from .schemas import AIRequest, FixRequest, MailAlert, SimulationRequest
 
 load_dotenv()
 BASE = Path(__file__).resolve().parents[1]
@@ -270,6 +270,42 @@ def clear_alerts():
 @app.post("/api/v1/ai/ask")
 def ai_ask(payload: AIRequest):
     return answer_question(payload)
+
+
+@app.get("/api/v1/mail/status")
+def mail_status():
+    return {"configured": mailer.configured()}
+
+
+@app.post("/api/v1/mail/alert")
+def mail_alert(p: MailAlert, request: Request, background: BackgroundTasks):
+    if not mailer.configured():
+        raise HTTPException(503, "Email is not set up on this server yet. The owner must add the email settings in Render.")
+    ip = request.client.host if request.client else "x"
+    if _limited("m:" + ip, 5):
+        raise HTTPException(429, "Too many email requests. Try again in a minute.")
+    to = p.to.strip().lower()
+    if not mailer.valid_email(to):
+        raise HTTPException(422, "That email address does not look right.")
+    if p.asset not in assets.ORDER:
+        raise HTTPException(404, "Unknown asset.")
+    name = assets.spec(p.asset)["asset"]["label"]
+    key = f"{p.asset}:{p.key or p.headline}"
+    why = None if p.level == "test" else mailer.allowed(to, key)
+    if why:
+        return {"sent": False, "reason": why}
+    link = p.link if p.link.startswith(("https://", "http://localhost")) else ""
+    headline = "Test email: alerts are working" if p.level == "test" else p.headline
+    lines = ["This is a test message from GENESIS."] if p.level == "test" else [l[:200] for l in p.lines]
+    if p.level == "test":  # sent right away so a wrong setting shows a clear message
+        subject, text, html = mailer.build(name, "warning", headline, lines, link)
+        try:
+            mailer.send(to, subject, text, html)
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(502, str(e)[:300] or "The mail service could not be reached.")
+        return {"sent": True}
+    background.add_task(mailer.dispatch, to, key, name, p.level, headline, lines, link)
+    return {"sent": True}
 
 
 app.mount("/assets", StaticFiles(directory=str(UPLOAD_DIR)), name="assets")

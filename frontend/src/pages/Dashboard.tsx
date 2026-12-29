@@ -24,7 +24,7 @@ export default function Dashboard() {
     <div className="hero">
       <div><div className="kick">{meta.title} · {r.segments.length} {nouns} · {YEARS}-year outlook</div><h1>{head}</h1>
         <div className="row" style={{ marginTop: 26, flexWrap: 'wrap' }}>
-          <button className="btn pri" onClick={() => run(params)} disabled={running}><Play />{running ? 'Computing…' : 'Run simulation'}</button>
+          <button className="btn pri" onClick={() => run(params, { notify: true })} disabled={running}><Play />{running ? 'Computing…' : 'Run simulation'}</button>
           <select className="sel" value="" onChange={(e) => e.target.value && setParams(PRESETS[asset][e.target.value].p)}><option value="">Try a scenario…</option>{Object.entries(PRESETS[asset]).map(([id, p]) => <option key={id} value={id}>{p.label} · {p.note}</option>)}</select>
         </div></div>
       <div className="score ringbox"><svg viewBox="0 0 160 160" className="ring" aria-hidden><circle cx="80" cy="80" r="66" className="rtrack" /><circle cx="80" cy="80" r="66" className="rfill" style={{ stroke: k.tint, strokeDasharray: `${(Math.max(0, Math.min(100, k.health_index)) / 100) * 414.7} 414.7` }} /></svg>

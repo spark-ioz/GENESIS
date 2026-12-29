@@ -12,3 +12,8 @@ services:
       - {key: FIREBASE_AUTH_DOMAIN, sync: false}
       - {key: FIREBASE_PROJECT_ID, sync: false}
       - {key: FIREBASE_APP_ID, sync: false}
+      # Email alerts (optional). Secrets: type them in Render > Environment, never in GitHub.
+      # Free Render plans block SMTP, so use an HTTPS mail API: RESEND_API_KEY, or BREVO_API_KEY + MAIL_FROM.
+      - {key: RESEND_API_KEY, sync: false}
+      - {key: BREVO_API_KEY, sync: false}
+      - {key: MAIL_FROM, sync: false}

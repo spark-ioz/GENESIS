@@ -42,3 +42,13 @@ class FixRequest(BaseModel):
     @classmethod
     def validate_parameters(cls, value):
         return SimulationRequest.validate_parameters.__func__(SimulationRequest, value)
+
+
+class MailAlert(BaseModel):
+    to: str = Field(max_length=254)
+    asset: str = Field(max_length=24)
+    level: str = Field(default="critical", pattern="^(critical|warning|test)$")
+    headline: str = Field(max_length=160)
+    lines: list[str] = Field(default_factory=list, max_length=6)
+    key: str = Field(default="", max_length=120)
+    link: str = Field(default="", max_length=300)

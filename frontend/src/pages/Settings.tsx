@@ -2,10 +2,14 @@ import { useState } from 'react';
 import { send } from '../api';
 import { Card, PageHead, Seg, Toast, Toggle } from '../ui';
 import { useStore } from '../store';
+import { useEffect } from 'react';
+import { mailConfigured, okEmail, saveMail, sendTest, useMailPref } from '../mail';
+import { useCloud } from '../cloud';
 
 export default function Settings() {
   const { settings, setSettings, resetParams, spec, result, history, refreshHistory, refreshAlerts } = useStore();
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState(''); const mp = useMailPref(); const cloud = useCloud(); const [mailOk, setMailOk] = useState<boolean | null>(null); const [em, setEm] = useState(mp.email || cloud.user?.email || '');
+  useEffect(() => { mailConfigured().then(setMailOk); }, []);
   return <div className="page" style={{ maxWidth: 1000 }}>
     <PageHead eyebrow="System" title="Settings" sub="Preferences are stored in this browser." />
     <div className="grid g2">
@@ -24,6 +28,12 @@ export default function Settings() {
           <button className="btn danger" onClick={async () => { await send('/api/v1/alerts', 'DELETE'); refreshAlerts(); setMsg('Alert log cleared'); }}>Clear alert log</button>
           <button className="btn danger" onClick={async () => { await Promise.all(history.map((h) => send(`/api/v1/simulations/${h.simulation_id}`, 'DELETE').catch(() => {}))); refreshHistory(); setMsg('Run history cleared'); }}>Clear run history</button>
         </div>
+      </Card>
+      <Card title="Email alerts" sub="Get an email when something very dangerous is found.">
+        <Toggle label="Email me about the most dangerous situations" on={mp.on} onChange={(v) => saveMail({ on: v, email: em })} />
+        <div className="mailrow"><input className="inp" type="email" placeholder="you@example.com" value={em} onChange={(e) => setEm(e.target.value)} onBlur={() => saveMail({ on: mp.on, email: em })} />
+          <button className="btn" disabled={!okEmail(em)} onClick={async () => { saveMail({ on: mp.on, email: em }); setMsg(await sendTest(em)); }}>Send test email</button></div>
+        <div className="foot" style={{ marginTop: 10 }}><div className="txt">{mailOk === false ? 'Email is not set up on this server yet, so nothing can be sent.' : 'Sent only for failing safety checks, risk above 50%, or a sensor alarm. At most one email per problem every 6 hours. Emails go out only while this site is open.'}</div></div>
       </Card>
       <Card title="Engine" sub="What is running behind the interface.">
         <div className="kv"><span>Model</span><span>{result?.model_version ?? '—'}</span><span>Engine</span><span>{result?.engine ?? '—'}</span><span>Input factors</span><span>{spec ? spec.parameters.length + 2 : '—'}</span><span>Network sections</span><span>24</span><span>Limit states</span><span>5</span><span>Saved runs</span><span>{history.length}</span></div>
