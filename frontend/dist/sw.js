@@ -1,5 +1,5 @@
 // Minimal service worker: caches the app shell so GENESIS opens fast and installs as an app. API calls are never cached.
-const V = 'genesis-v20';
+const V = 'genesis-v39';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(V).then((c) => c.addAll(['./', 'icon-192.png']).catch(() => {}))); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

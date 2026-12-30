@@ -3,7 +3,6 @@ import { ASSET_IDS, useStore, type AssetId } from './store';
 import { useCloud } from './cloud';
 import { ICON, NAME, TITLE } from './icons';
 import { RUN_CACHE, onCache, prefetchAll } from './prefetch';
-import { mount } from './three/mini';
 
 const ids = ASSET_IDS as AssetId[]; const N = ids.length;
 const col = (h: number) => (h >= 85 ? '#3ecf8e' : h >= 65 ? '#ffb020' : '#ff3b30');
@@ -43,6 +42,7 @@ export default function Island({ page }: { page: string }) {
   const vp = useRef<HTMLDivElement>(null); const cv = useRef<HTMLCanvasElement>(null); const chips = useRef<HTMLDivElement>(null);
   const show = SHOW_ON.has(page);
   const mini = useRef<any>(null); const raf = useRef(0); const idle = useRef(0); const closeT = useRef(0); const peekT = useRef(0);
+  const [miniReady, setMiniReady] = useState(0);
   const drag = useRef<{ x: number; r: number; moved: number; t: number; v: number } | null>(null);
   const vdrag = useRef<{ x: number; y: number; done: boolean } | null>(null);
   const openRef = useRef(false); openRef.current = open; const paneRef = useRef(0); paneRef.current = pane; const styleRef = useRef(style); styleRef.current = style;
@@ -52,7 +52,7 @@ export default function Island({ page }: { page: string }) {
   const health = (i: number) => (ids[i] === asset && result?.kpis ? result.kpis.health_index : RUN_CACHE[ids[i]]?.kpis?.health_index);
 
   // alerts for every model: sensor alarms (current model) and forecast risks
-  const openStored = useMemo(() => (stored ?? []).filter((x: any) => x.status === 'open'), [stored]);
+  const openStored = useMemo(() => (stored ?? []).filter((x: any) => x.status === 'open' && String(x.sensor_id ?? '').startsWith(`${asset}:`)), [stored, asset]);
   const infos = ids.map((id, i) => { const r = id === asset ? (result ?? RUN_CACHE[id]) : RUN_CACHE[id]; return infoFor(i, r, id === asset ? openStored : []); });
   const all = infos.flatMap((x) => x.alerts).sort((a, b) => (b.kind === 'sensor' ? 1 : 0) - (a.kind === 'sensor' ? 1 : 0) || b.risk - a.risk);
   const allKey = all.map((x) => x.key).join('|');
@@ -105,15 +105,19 @@ export default function Island({ page }: { page: string }) {
   useEffect(() => {
     if (!show) { mini.current?.dispose?.(); mini.current = null; return undefined; }  // the canvas is removed on other pages: drop the old renderer
     if (!open || !cv.current) return undefined;
-    if (!mini.current) try { const m = mount(cv.current); mini.current = m; m.setTheme(settings.theme === 'light'); m.setAsset(asset); } catch { mini.current?.dispose?.(); mini.current = null; }
+    let dead = false;
+    if (!mini.current) import('./three/mini').then(({ mount }) => {  // the 3D library is fetched only when the island's 3D view is first needed
+      if (dead || mini.current || !cv.current) return;
+      try { const m = mount(cv.current); mini.current = m; m.setTheme(settings.theme === 'light'); m.setAsset(asset); setMiniReady((n) => n + 1); } catch { mini.current?.dispose?.(); mini.current = null; }
+    }).catch(() => {});
     const c = cv.current; let ro: ResizeObserver | undefined; if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => mini.current?.resize()); ro.observe(c); }
-    return () => ro?.disconnect(); // eslint-disable-next-line
+    return () => { dead = true; ro?.disconnect(); }; // eslint-disable-next-line
   }, [open, show]);
   useEffect(() => () => mini.current?.dispose?.(), []);
-  useEffect(() => { mini.current?.setAsset(asset); }, [asset]);
-  useEffect(() => { mini.current?.setTheme(settings.theme === 'light'); }, [settings.theme]);
-  useEffect(() => { mini.current?.pause(!(open && pane === 1)); if (open && pane === 1) setTimeout(() => mini.current?.resize(), 80); if (!(open && pane === 1)) mini.current?.focus(-1); }, [open, pane, show]);
-  useEffect(() => { mini.current?.setState(cur.parts.map((_, k) => { const m = mine.find((x) => x.part === k); return m ? (m.kind === 'sensor' ? 2 : 1) : 0; })); }, [asset, allKey, result, open, show]); // eslint-disable-line
+  useEffect(() => { mini.current?.setAsset(asset); }, [asset, miniReady]);
+  useEffect(() => { mini.current?.setTheme(settings.theme === 'light'); }, [settings.theme, miniReady]);
+  useEffect(() => { mini.current?.pause(!(open && pane === 1)); if (open && pane === 1) setTimeout(() => mini.current?.resize(), 80); if (!(open && pane === 1)) mini.current?.focus(-1); }, [open, pane, show, miniReady]);
+  useEffect(() => { mini.current?.setState(cur.parts.map((_, k) => { const m = mine.find((x) => x.part === k); return m ? (m.kind === 'sensor' ? 2 : 1) : 0; })); }, [asset, allKey, result, open, show, miniReady]); // eslint-disable-line
   useEffect(() => {
     if (!open || pane !== 1) return; const t = window.setInterval(() => {
       chips.current?.querySelectorAll<HTMLElement>('.ichip').forEach((c) => { const s = mini.current?.screen(+(c.dataset.c ?? 0)); if (!s) return; c.style.left = `${s.x}px`; c.style.top = `${s.y}px`; c.style.opacity = s.front ? '1' : '0.35'; });
@@ -141,16 +145,31 @@ export default function Island({ page }: { page: string }) {
 
   // two-finger swipe: left/right turns the model ring, up/down changes page
   useEffect(() => {
-    const el = vp.current; if (!el) return; let acc = 0, locked = false, accT = 0;
+    if (!show) return undefined;
+    // One swipe = one page. A touchpad keeps sending small "momentum" events after the fingers lift, so the lock must not wait for
+    // silence: a new swipe is told apart by a pause, a change of direction, or the strength rising again after it had died down.
+    let acc = 0, locked = false, peak = 0, valley = 0, lastDir = 0, lastT = 0;
     const wheel = (e: WheelEvent) => {
+      if (!openRef.current) return;  // closed pill: let the page scroll normally
+      const r = box.current?.getBoundingClientRect(); if (!r) return;
+      const onIsland = e.clientX > r.left - 24 && e.clientX < r.right + 24 && e.clientY > r.top - 8 && e.clientY < r.bottom + 24;
+      const inTopZone = e.clientY < 56 && Math.abs(e.clientX - innerWidth / 2) < 230;
+      if (!onIsland && !inTopZone) return;
       e.preventDefault(); const u = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1; const dX = e.deltaX * u, dY = e.deltaY * u; const ax = Math.abs(dX), ay = Math.abs(dY);
       if (paneRef.current === 0 && ax > ay) { cancelAnimationFrame(raf.current); raf.current = 0; rot.current += dX / 75; sched(); clearTimeout(idle.current); idle.current = window.setTimeout(snapAndPick, 110); return; }
-      // one swipe = one page: after a page change ignore the touchpad's trailing inertia until the wheel has been quiet for a moment
-      clearTimeout(accT); accT = window.setTimeout(() => { acc = 0; locked = false; }, locked ? 140 : 160);
-      if (locked || ay <= ax) return; acc += dY;
-      if (Math.abs(acc) > 40) { go(paneRef.current + (acc > 0 ? 1 : -1)); acc = 0; locked = true; }
+      if (ay <= ax) return;
+      const now = performance.now(), dir = Math.sign(dY);
+      if (locked) {
+        peak = Math.max(peak, ay); valley = Math.min(valley, ay);
+        const pause = now - lastT > 140, flipped = dir !== lastDir, risen = valley < peak * .5 && ay > valley * 2 + 6;
+        if (pause || flipped || risen) { locked = false; acc = 0; }
+        else { valley = Math.min(valley, ay); lastT = now; lastDir = dir; return; }
+      }
+      if (now - lastT > 200 || dir !== lastDir) acc = 0;
+      lastT = now; lastDir = dir; acc += dY;
+      if (Math.abs(acc) > 40) { go(paneRef.current + (acc > 0 ? 1 : -1)); acc = 0; locked = true; peak = ay; valley = ay; }
     };
-    el.addEventListener('wheel', wheel, { passive: false }); return () => el.removeEventListener('wheel', wheel);
+    addEventListener('wheel', wheel, { passive: false, capture: true }); return () => removeEventListener('wheel', wheel, { capture: true } as any);
   }, [sched, snapAndPick, go, show]);
 
   const down = (e: React.PointerEvent) => { cancelAnimationFrame(raf.current); raf.current = 0; drag.current = { x: e.clientX, r: rot.current, moved: 0, t: performance.now(), v: 0 }; };

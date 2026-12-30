@@ -4,7 +4,7 @@ import type { ViewOptions } from './network';
 import { groundTexture } from './textures';
 
 export interface PipeDesign { outer_diameter_mm?: number; wall_thickness_mm?: number; burial_depth_m?: number; coating?: string }
-const COAT: Record<string, [string, string]> = { none: ['#7a6a5a', 'Bare steel'], coal_tar: ['#1a1a1c', 'Coal tar'], fbe: ['#5e8f5a', 'FBE'], '3lpe': ['#c9a227', '3LPE'] };
+const COAT: Record<string, [string, string]> = { none: ['#7a6a5a', 'Bare steel'], coal_tar: ['#1a1a1c', 'Coal tar'], fbe: ['#5e8f5a', 'FBE'], '3lpe': ['#c9a227', '3LPE'], cement_mortar: ['#9c9a93', 'Cement mortar'] };
 
 /** Cross-section of one buried pipe length, used by the Design Studio preview. */
 export function buildPipeSection(d: PipeDesign = {}) {

@@ -1,4 +1,5 @@
 import json, os, sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -8,11 +9,17 @@ if not DB_PATH.is_absolute():
     DB_PATH = Path(__file__).resolve().parents[1] / DB_PATH
 
 
+@contextmanager
 def connect():
+    """Open the database, commit on success (roll back on error) and always close the handle."""
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(DB_PATH)
     c.row_factory = sqlite3.Row
-    return c
+    try:
+        with c:
+            yield c
+    finally:
+        c.close()
 
 
 def init_db():
@@ -38,13 +45,16 @@ def get_simulation(simulation_id):
 def list_simulations(limit=30, asset=None):
     out = []
     with connect() as c:
-        for row in c.execute("SELECT payload FROM simulations ORDER BY created_at DESC LIMIT ?", (limit * 4,)):
+        # scan newest first and filter by asset as we go, so one busy asset cannot hide the others
+        for row in c.execute("SELECT payload FROM simulations ORDER BY created_at DESC LIMIT 600"):
             r = json.loads(row["payload"])
             k = r.get("kpis")
             if not k or (asset and r.get("asset_id", "pipeline") != asset):  # legacy rows / other asset
                 continue
             out.append(dict(simulation_id=r["simulation_id"], created_at=r["created_at"], asset_id=r.get("asset_id", "pipeline"), parameters=r["parameters"], kpis=k,
                             timeline=[dict(year=t["year"], network_risk=t["network_risk"]) for t in r["timeline"]]))
+            if len(out) >= limit:
+                break
     return out
 
 
@@ -56,18 +66,19 @@ def delete_simulation(simulation_id):
 # ---- alerts
 def open_alert(sensor_id, segment, level, message, value):
     with connect() as c:
-        row = c.execute("SELECT id, level FROM alerts WHERE sensor_id=? AND status='open'", (sensor_id,)).fetchone()
+        # an acknowledged alert still counts as "known": the same condition must not re-open it on the next poll
+        row = c.execute("SELECT id, level FROM alerts WHERE sensor_id=? AND status IN ('open','acknowledged') ORDER BY id DESC LIMIT 1", (sensor_id,)).fetchone()
         if row and row["level"] == level:
             return None
         if row:  # escalate/de-escalate: close the old one
-            c.execute("UPDATE alerts SET status='resolved' WHERE id=?", (row["id"],))
+            c.execute("UPDATE alerts SET status='resolved' WHERE sensor_id=? AND status IN ('open','acknowledged')", (sensor_id,))
         c.execute("INSERT INTO alerts (created_at,sensor_id,segment,level,message,value) VALUES (?,?,?,?,?,?)",
                   (datetime.now(timezone.utc).isoformat(), sensor_id, segment, level, message, value))
 
 
 def resolve_alert_for_sensor(sensor_id):
     with connect() as c:
-        c.execute("UPDATE alerts SET status='resolved' WHERE sensor_id=? AND status='open'", (sensor_id,))
+        c.execute("UPDATE alerts SET status='resolved' WHERE sensor_id=? AND status IN ('open','acknowledged')", (sensor_id,))
 
 
 def list_alerts(limit=100):

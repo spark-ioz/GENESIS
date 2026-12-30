@@ -30,7 +30,7 @@ export default function Simulation() {
       else if (sel) { const o = sel.options.find((q) => q.id.toLowerCase() === v.toLowerCase() || q.label.toLowerCase() === v.toLowerCase()); if (o) { next[sel.key] = o.id; ok++; } else bad.push(k); }
       else bad.push(k);
     });
-    if (ok) { if ('inspection_age_years' in next && !rows.some((r2) => r2[0].toLowerCase().includes('inspection_age'))) next.inspection_age_years = 0; setParams(next); run(next); }
+    if (ok) { if ('inspection_age_years' in next && !rows.some((r2) => r2[0].toLowerCase().includes('inspection_age'))) next.inspection_age_years = 0; setParams(next); if (!settings.live) run(next, { save: true }); }
     setImp(ok ? `Loaded ${ok} reading${ok > 1 ? 's' : ''} from ${f.name} and updated the forecast.${bad.length ? ` Skipped: ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? '…' : ''}.` : ''}` : `No readings matched. Use rows like  pit_depth_mm,3.2  (download the template).`);
   };
   const template = () => download(`genesis-${asset}-readings.csv`, ['parameter,value', ...spec.parameters.map((q) => `${q.key},${params[q.key] ?? q.default}`), ...spec.selects.map((q) => `${q.key},${params[q.key] ?? ''}`)].join('\n'));

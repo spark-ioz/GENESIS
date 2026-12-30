@@ -12,15 +12,17 @@ import ssl
 import threading
 import time
 import json
+import logging
 import urllib.error
 import urllib.request
 from email.message import EmailMessage
 from html import escape
 
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,190}\.[A-Za-z]{2,24}$")
-DAY_CAP = int(os.getenv("MAIL_DAILY_CAP", "40"))          # all emails from this server per 24 h
-PER_RECIPIENT_CAP = int(os.getenv("MAIL_PER_RECIPIENT_DAY", "8"))
+DAY_CAP = int(os.getenv("MAIL_DAILY_CAP") or "40")          # all emails from this server per 24 h
+PER_RECIPIENT_CAP = int(os.getenv("MAIL_PER_RECIPIENT_DAY") or "8")
 REPEAT_HOURS = 6                                         # same alert to the same person at most every 6 h
+log = logging.getLogger("genesis.mail")
 _lock = threading.Lock()
 _sent: list[tuple[float, str, str]] = []                 # (time, recipient, dedupe key)
 
@@ -47,8 +49,9 @@ def valid_email(x: str) -> bool:
     return bool(isinstance(x, str) and EMAIL_RE.match(x.strip()))
 
 
-def allowed(to: str, key: str) -> str | None:
-    """Return None if we may send, else a short reason."""
+def reserve(to: str, key: str, dedupe: bool = True) -> str | None:
+    """Check the limits and, if all is well, book the slot in one step (no race between two requests).
+    Returns None when we may send, else a short reason. Call release() if the send then fails."""
     now = time.time()
     with _lock:
         _sent[:] = [s for s in _sent if now - s[0] < 86400]
@@ -56,9 +59,18 @@ def allowed(to: str, key: str) -> str | None:
             return "The daily email limit of this server has been reached."
         if sum(1 for s in _sent if s[1] == to) >= PER_RECIPIENT_CAP:
             return "Daily email limit for this address reached."
-        if any(s[1] == to and s[2] == key and now - s[0] < REPEAT_HOURS * 3600 for s in _sent):
+        if dedupe and any(s[1] == to and s[2] == key and now - s[0] < REPEAT_HOURS * 3600 for s in _sent):
             return "This alert was already emailed recently."
+        _sent.append((now, to, key))
     return None
+
+
+def release(to: str, key: str) -> None:
+    with _lock:
+        for i in range(len(_sent) - 1, -1, -1):
+            if _sent[i][1] == to and _sent[i][2] == key:
+                del _sent[i]
+                break
 
 
 def _record(to: str, key: str) -> None:
@@ -124,9 +136,10 @@ def send(to: str, subject: str, text: str, html: str) -> None:
 
 
 def dispatch(to: str, key: str, asset_name: str, level: str, headline: str, lines: list[str], link: str) -> None:
+    """Runs in the background after the slot was reserved. A mail problem must never crash the API, but it is logged."""
     subject, text, html = build(asset_name, level, headline, lines, link)
     try:
         send(to, subject, text, html)
-        _record(to, key)
-    except Exception:  # a mail problem must never crash the API
-        pass
+    except Exception as e:  # noqa: BLE001
+        release(to, key)
+        log.warning("alert email to %s failed: %s", to.split("@")[-1], str(e)[:200])

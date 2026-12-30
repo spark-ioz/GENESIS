@@ -7,7 +7,7 @@ import { mailConfigured, okEmail, saveMail, sendTest, useMailPref } from '../mai
 import { useCloud } from '../cloud';
 
 export default function Settings() {
-  const { settings, setSettings, resetParams, spec, result, history, refreshHistory, refreshAlerts } = useStore();
+  const { asset, meta, settings, setSettings, resetParams, spec, result, history, refreshHistory, refreshAlerts } = useStore();
   const [msg, setMsg] = useState(''); const mp = useMailPref(); const cloud = useCloud(); const [mailOk, setMailOk] = useState<boolean | null>(null); const [em, setEm] = useState(mp.email || cloud.user?.email || '');
   useEffect(() => { mailConfigured().then(setMailOk); }, []);
   return <div className="page" style={{ maxWidth: 1000 }}>
@@ -36,11 +36,12 @@ export default function Settings() {
         <div className="foot" style={{ marginTop: 10 }}><div className="txt">{mailOk === false ? 'Email is not set up on this server yet, so nothing can be sent.' : 'Sent only for failing safety checks, risk above 50%, or a sensor alarm. At most one email per problem every 6 hours. Emails go out only while this site is open.'}</div></div>
       </Card>
       <Card title="Engine" sub="What is running behind the interface.">
-        <div className="kv"><span>Model</span><span>{result?.model_version ?? '—'}</span><span>Engine</span><span>{result?.engine ?? '—'}</span><span>Input factors</span><span>{spec ? spec.parameters.length + 2 : '—'}</span><span>Network sections</span><span>24</span><span>Limit states</span><span>5</span><span>Saved runs</span><span>{history.length}</span></div>
+        <div className="kv"><span>Model</span><span>{result?.model_version ?? '—'}</span><span>Engine</span><span>{result?.engine ?? '—'}</span><span>Input factors</span><span>{spec ? spec.parameters.length + spec.selects.length : '—'}</span><span>Parts checked</span><span>{result?.segments?.length ?? '—'}</span><span>Limit states</span><span>{Object.keys(meta?.limit_states ?? {}).length || '—'}</span><span>Saved runs</span><span>{history.length}</span></div>
       </Card>
-      <Card title="Method" sub="Relations used by the screening engine.">
+      <Card title="Method" sub={asset === 'pipeline' ? 'Relations used by the screening engine.' : 'Checks the screening engine runs for this asset.'}>
         <ul className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
-          <li>Barlow hoop stress on corroded wall, plus thermal and seismic axial stress</li><li>Joukowsky surge reduced by valve closure time</li><li>Spangler ring deflection under soil prism and wheel loads</li><li>Modified B31G burst pressure with a corrosion pit</li><li>Soil corrosivity points, coating decay, cathodic protection, pitting factor</li><li>Miner fatigue from pressure cycling; lognormal reliability per limit state</li></ul>
+          {asset === 'pipeline' ? <><li>Barlow hoop stress on corroded wall, plus thermal and seismic axial stress</li><li>Joukowsky surge reduced by valve closure time</li><li>Spangler ring deflection under soil prism and wheel loads</li><li>Modified B31G burst pressure with a corrosion pit</li><li>Soil corrosivity points, coating decay, cathodic protection, pitting factor</li><li>Miner fatigue from pressure cycling; lognormal reliability per limit state</li></> : Object.values(meta?.limit_states ?? {}).map((l: any) => <li key={l}>{l}</li>)}
+        </ul>
       </Card>
     </div>
     <p className="muted small" style={{ marginTop: 16 }}>Demonstration software. Outputs are screening estimates and must not be used for safety decisions.</p>

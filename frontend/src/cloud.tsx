@@ -14,6 +14,7 @@ const Ctx = createContext<Cloud>(null as any);
 export const useCloud = () => useContext(Ctx);
 const CHUNK = 700_000, MAX_BYTES = 5 * 1024 * 1024;
 
+const blobUrls = new Map<string, string>();   // one live blob URL per saved model; the old one is freed when it is asked for again
 export function CloudProvider({ children }: { children: ReactNode }) {
   const [fb, setFb] = useState<FB | null>(null); const [ready, setReady] = useState(false); const [user, setUser] = useState<Cloud['user']>(null);
   const [projects, setProjects] = useState<Project[]>([]); const [userModels, setUserModels] = useState<UserModel[]>([]); const [loginOpen, setLoginOpen] = useState(false);
@@ -50,7 +51,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
       await need().putModel(user!.uid, { name: f.name.replace(/\.(glb|gltf)$/i, ''), size: f.size, at: Date.now() }, chunks); await loadAll();
     },
     deleteModel: async (id) => { await need().delModel(user!.uid, id); await loadAll(); },
-    modelUrl: async (id) => { const chunks = await need().getChunks(user!.uid, id); const bin = atob(chunks.join('')); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return URL.createObjectURL(new Blob([a], { type: 'model/gltf-binary' })); },
+    modelUrl: async (id) => { const chunks = await need().getChunks(user!.uid, id); const bin = atob(chunks.join('')); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); const old = blobUrls.get(id); if (old) URL.revokeObjectURL(old); const url = URL.createObjectURL(new Blob([a], { type: 'model/gltf-binary' })); blobUrls.set(id, url); return url; },
     saveParts: async (id, parts) => { await need().setParts(user!.uid, id, parts); setUserModels((l) => l.map((m) => (m.id === id ? { ...m, parts } : m))); },
   }), [fb, ready, user, projects, userModels, loginOpen, loadAll]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Ctx.Provider value={val}>{children}</Ctx.Provider>;

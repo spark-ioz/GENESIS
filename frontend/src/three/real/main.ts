@@ -26,7 +26,8 @@ export function start(canvas, ui) {
   function size() { const w = canvas.clientWidth, h = canvas.clientHeight; r.setPixelRatio(st.quality === 'high' ? Math.min(devicePixelRatio, 2) : 1); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (composer) { composer.setPixelRatio(r.getPixelRatio()); composer.setSize(w, h); } }
   function makeComposer() { const w = canvas.clientWidth, h = canvas.clientHeight; const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 }); composer = new EffectComposer(r, rt); composer.addPass(new RenderPass(scene, cam)); bokeh = new BokehPass(scene, cam, { focus: 20, aperture: .00006, maxblur: .012 }); composer.addPass(bokeh); composer.addPass(new OutputPass()); size(); }
   function shadowCfg(sz) { sun.shadow.mapSize.set(st.quality === 'high' ? 4096 : 1536, st.quality === 'high' ? 4096 : 1536); const c = sun.shadow.camera; c.left = -sz; c.right = sz; c.top = sz; c.bottom = -sz; c.near = 1; c.far = 400; c.updateProjectionMatrix(); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-  function clear() { if (st.model) { scene.remove(st.model.root); st.model.root.traverse((o) => { o.geometry?.dispose?.(); }); } if (st.water) { scene.remove(st.water); st.water = null; } }
+  function freeTree(root) { root.traverse((o) => { o.geometry?.dispose?.(); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach((m) => m.dispose?.()); }); }   // textures are shared, so only geometry and materials are freed
+  function clear() { if (st.model) { scene.remove(st.model.root); freeTree(st.model.root); } if (st.water) { scene.remove(st.water); freeTree(st.water); st.water = null; } }
   function select(id) {
     clear(); st.id = id; const m = BUILD[id](); st.model = m; scene.add(m.root);
     const indoor = !!m.indoor; scene.environment = indoor ? envRoom : envSky; scene.environmentIntensity = indoor ? .9 : .55;
@@ -43,17 +44,20 @@ export function start(canvas, ui) {
   function setParts(list) { if (!st.model) return; list.slice(0, 4).forEach((p, i) => { Object.assign(st.model.parts[i], p); }); ui.onModel(st.model, st.id); apply(); }
   let tween = null; function focus(i) { st.sel = i; const { c, d } = center(i); const dir = cam.position.clone().sub(ctl.target).normalize(); tween = { t: 0, p0: cam.position.clone(), t0: ctl.target.clone(), p1: c.clone().add(dir.multiplyScalar(d)), t1: c }; }
   function home() { const m = st.model; tween = { t: 0, p0: cam.position.clone(), t0: ctl.target.clone(), p1: new THREE.Vector3(...m.cam.p), t1: new THREE.Vector3(...m.cam.t) }; st.sel = -1; }
-  let last = performance.now(), fps = 0, fc = 0, ft = 0;
+  let last = performance.now(), fps = 0, fc = 0, ft = 0, lastDraw = 0;
   function frame(now) {
     if (!alive) return; requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now;
+    // hold: 1 = a side panel is sliding (skip drawing so the slide gets the whole GPU), 2 = pointer is on a panel (draw only ~6 times a second)
+    if (st.hold === 1 || (st.hold === 2 && now - lastDraw < 160)) return;
+    lastDraw = now;
     if (tween) { tween.t = Math.min(1, tween.t + dt / .9); const e = 1 - Math.pow(1 - tween.t, 3); cam.position.lerpVectors(tween.p0, tween.p1, e); ctl.target.lerpVectors(tween.t0, tween.t1, e); if (tween.t >= 1) tween = null; }
     ctl.autoRotate = st.auto; ctl.autoRotateSpeed = .6; ctl.update(); if (st.model) st.model.anim.forEach((f) => f(now / 1000, dt)); if (st.water) st.water.material.uniforms.time.value += dt * .35;
     const useDof = st.dof && st.quality === 'high';
     if (useDof) { if (!composer) makeComposer(); bokeh.uniforms.focus.value = cam.position.distanceTo(ctl.target); const d = bokeh.uniforms.focus.value; bokeh.uniforms.aperture.value = .0011 / Math.max(6, d); composer.render(); } else r.render(scene, cam);
     fc++; ft += dt; if (ft > .5) { fps = Math.round(fc / ft); fc = 0; ft = 0; ui.onFps(fps); }
   }
-  let alive = true; const onResize = () => size(); addEventListener('resize', onResize); size(); requestAnimationFrame(frame);
-  function dispose() { alive = false; removeEventListener('resize', onResize); ctl.dispose(); clear(); r.dispose(); }
-  return { select, setParts, dispose, set(k, v) { st[k] = v; if (k === 'quality') { shadowCfg(st.model.shadow); if (composer) { composer.dispose?.(); composer = null; } size(); } apply(); }, focus, home, state: st, shot: () => { r.render(scene, cam); return canvas.toDataURL('image/png'); } };
+  let alive = true; const onResize = () => size(); addEventListener('resize', onResize); const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => size()) : null; ro?.observe(canvas); size(); requestAnimationFrame(frame);
+  function dispose() { alive = false; removeEventListener('resize', onResize); ro?.disconnect(); ctl.dispose(); clear(); try { envSky.dispose(); envRoom.dispose(); pm.dispose(); composer?.dispose?.(); bokeh?.dispose?.(); } catch { /* already gone */ } r.dispose(); }
+  return { select, setParts, dispose, set(k, v) { st[k] = v; if (k === 'hold') return; if (k === 'quality') { shadowCfg(st.model.shadow); if (composer) { composer.dispose?.(); composer = null; } size(); } apply(); }, focus, home, state: st, shot: () => { r.render(scene, cam); return canvas.toDataURL('image/png'); } };
 }
 export { makeTextures };

@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Download, Printer } from 'lucide-react';
 import { Card, PageHead, Pill, download, fmt, tone } from '../ui';
 import { YEARS, useStore } from '../store';
@@ -31,7 +32,7 @@ export default function Reports() {
     </Card>
     <div style={{ height: 18 }} />
     <Card title="Assumptions" sub="Inputs used for this report">
-      <div className="kv" style={{ gridTemplateColumns: '1fr 1fr 1fr 1fr', rowGap: 12 }}>{spec?.parameters.map((p) => <><span key={p.key + 'l'}>{p.label}</span><span key={p.key} className="num">{fmt(params[p.key] ?? p.default, p.step < 1 ? 2 : 0)} {p.unit}</span></>)}</div>
+      <div className="kv" style={{ gridTemplateColumns: '1fr 1fr 1fr 1fr', rowGap: 12 }}>{spec?.selects.map((q) => <Fragment key={q.key}><span>{q.label}</span><span>{q.options.find((o) => o.id === params[q.key])?.label ?? params[q.key] ?? '—'}</span></Fragment>)}{spec?.parameters.map((p) => <Fragment key={p.key}><span>{p.label}</span><span className="num">{fmt(params[p.key] ?? p.default, p.step < 1 ? 2 : 0)} {p.unit}</span></Fragment>)}</div>
     </Card>
     <p className="muted small" style={{ marginTop: 24, maxWidth: 720 }}>{r.disclaimer}</p>
   </div>;

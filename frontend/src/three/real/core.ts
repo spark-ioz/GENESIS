@@ -31,8 +31,9 @@ export function makeTextures(size = 512) {
 export const U = []; for (let i = 0; i < 8; i++) U.push({ value: 0 });
 export const RUSTCOL = new THREE.Color(.085, .028, .011);
 export function rm(i, o) {
-  const m = new THREE.MeshStandardMaterial({ map: T.paint, bumpMap: T.bump, bumpScale: .4, roughness: .6, metalness: .6, ...o }); if (i < 0) return m;
-  const dirt = !!o.dirt; const un = U[i];
+  const { rustScale: _rs, dirt: _dt, ...mo } = o || {};   // our own options must not be passed to Three.js (it warns about unknown properties)
+  const m = new THREE.MeshStandardMaterial({ map: T.paint, bumpMap: T.bump, bumpScale: .4, roughness: .6, metalness: .6, ...mo }); if (i < 0) return m;
+  const dirt = !!(o && o.dirt); const un = U[i];
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uRust = un; sh.uniforms.uRustMap = { value: T.rust }; sh.uniforms.uRustCol = { value: dirt ? new THREE.Color(.22, .17, .12) : RUSTCOL }; sh.uniforms.uRustScale = { value: o.rustScale || 3 };
     sh.fragmentShader = 'uniform float uRust;uniform sampler2D uRustMap;uniform vec3 uRustCol;uniform float uRustScale;float gRm;\n' + sh.fragmentShader

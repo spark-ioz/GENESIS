@@ -1,9 +1,9 @@
-# GENESIS — Engineering Simulation (pipeline · bridge · engine)
+# GENESIS — Engineering Simulation (7 assets)
 
-A local-first platform for studying three assets, each with its own physics model, 3D model, factors and sensors:
-a buried water main (24 sections, 19 operable valves), a deck-arch bridge over a river (14 components) and a
-1.5 MW diesel/gas generator set (12 components). Switch between them with the top selector. All outlooks run 15 years.
-The interface is charcoal with orange accents and an auto-hiding liquid-glass sidebar: move the mouse to the left edge
+A platform for studying seven assets, each with its own physics model, 3D model, factors and sensors: a buried water main,
+a deck-arch bridge, a diesel/gas generator set, a storage tank, a wind turbine, a gravity dam and a pressure vessel.
+Switch between them with the island at the top. All outlooks run 15 years. Results are screening estimates, not a design check.
+The interface has a dark (black and gold) and a light (cream) theme and an auto-hiding liquid-glass sidebar: move the mouse to the left edge
 (or press `\`) to open it, pin it to keep it open.
 
 > **Engineering safety:** This is a screening tool. It is not a design-code check and its scores are not

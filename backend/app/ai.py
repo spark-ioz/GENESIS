@@ -27,7 +27,11 @@ def _local(req: AIRequest) -> str:
         lines.append(f"The first {noun} crosses 50 % risk in about {k['rul_years']:.0f} years" + (" (capped at the model horizon)." if k["rul_capped"] else "."))
     if any(w in q for w in ["fix", "improve", "reduce", "recommend", "do", "should", "suggest"]):
         tips = {"bridge": "Options: seal or re-cover the worst concrete, repair cracks, protect the foundations against scour, limit heavy traffic and update the inspection age after the next survey.",
-                "engine": "Options: overhaul the worst cylinders and turbo, change oil and filters, restore cooling efficiency, avoid sustained overload and update the running hours after service."}
+                "engine": "Options: overhaul the worst cylinders and turbo, change oil and filters, restore cooling efficiency, avoid sustained overload and update the running hours after service.",
+                "tank": "Options: repair the floor and the cathodic protection, re-coat the shell, fix the foundation settlement, keep water out of the tank bottom and inspect the worst plates.",
+                "turbine": "Options: inspect the blade roots and bolts, rebalance or repair the blades, service the gearbox and bearings, and reduce load in strong turbulence.",
+                "dam": "Options: repair seepage and drains, relieve pore pressure, strengthen the spillway or gates, check the foundation and slopes, and keep the reservoir level inside the safe range.",
+                "vessel": "Options: re-inspect the thinnest shell sections, repair corrosion and weld flaws, check the relief valve, reduce pressure or temperature cycling and update the measured thickness."}
         lines.append(tips.get(a.get("id"), "Options: add or repair cathodic protection, recoat or replace the worst sections, reduce surge by lengthening valve closure, inspect the sections with the deepest pits and update the pit depth input."))
     if not lines:
         lines.append(f"Average risk across the {title.lower()} is {k['network_risk']:.1f} % (health index {k['health_index']:.0f}). The worst {noun} is {worst} at {k['worst_risk']:.1f} %. "

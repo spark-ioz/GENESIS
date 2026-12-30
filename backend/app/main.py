@@ -3,6 +3,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
+
+load_dotenv()  # must run before the app modules below read their settings at import time
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -12,7 +14,6 @@ from . import assets, engine, insight, mailer, sensors, storage, surrogate
 from .ai import answer_question
 from .schemas import AIRequest, FixRequest, MailAlert, SimulationRequest
 
-load_dotenv()
 BASE = Path(__file__).resolve().parents[1]
 UPLOAD_DIR = Path(os.getenv("MODEL_UPLOAD_DIR", str(BASE / "uploads")))
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -27,8 +28,8 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=Fals
 import hmac, time
 from collections import defaultdict, deque
 ADMIN_KEY = os.getenv("ADMIN_KEY", "")
-RATE_API = int(os.getenv("RATE_LIMIT_PER_MIN", "240"))
-RATE_UPLOAD = int(os.getenv("RATE_LIMIT_UPLOAD_PER_MIN", "6"))
+RATE_API = int(os.getenv("RATE_LIMIT_PER_MIN") or "240")
+RATE_UPLOAD = int(os.getenv("RATE_LIMIT_UPLOAD_PER_MIN") or "6")
 _hits: dict[str, deque] = defaultdict(deque)
 
 
@@ -52,12 +53,17 @@ def require_admin(x_admin_key: str | None = Header(default=None)):
         raise HTTPException(401, "Wrong or missing admin key.")
 
 
+def _ip(request: Request) -> str:
+    """Caller address: behind Render the real client is in X-Forwarded-For, otherwise the socket peer."""
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "?")
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     path = request.url.path
     if path.startswith("/api/"):
-        fwd = request.headers.get("x-forwarded-for", "")
-        ip = fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "?")
+        ip = _ip(request)
         if request.method in ("POST", "DELETE") and path.startswith("/api/v1/models"):
             if _limited("u:" + ip, RATE_UPLOAD):
                 return JSONResponse({"detail": "Too many uploads. Try again in a minute."}, status_code=429)
@@ -132,13 +138,17 @@ def delete_model(model_id: str):
 
 
 # ------------------------------------------------------------------- engine
+def _check_params(asset: str, params: dict) -> None:
+    selects = {x["key"] for x in assets.spec(asset)["selects"]}
+    for k, v in params.items():
+        if isinstance(v, str) and k not in selects:
+            raise HTTPException(422, f"{k} must be a number")
+
+
 def _run(payload: SimulationRequest) -> dict:
     if payload.asset not in assets.ORDER:
         raise HTTPException(400, "Unknown asset.")
-    selects = {x["key"] for x in assets.spec(payload.asset)["selects"]}
-    for k, v in payload.parameters.items():
-        if isinstance(v, str) and k not in selects:
-            raise HTTPException(422, f"{k} must be a number")
+    _check_params(payload.asset, payload.parameters)
     result = assets.run(payload.asset, payload.parameters, payload.horizons_days)
     try:
         insight.plan_cost(payload.asset, result["parameters"], result["plan"])
@@ -149,7 +159,8 @@ def _run(payload: SimulationRequest) -> dict:
     result["active_prediction"] = result["horizons"][0]
     result["timeline_forecast"] = result["horizons"]
     result["input_parameters"] = result["parameters"]
-    storage.save_simulation(result)
+    if payload.save:
+        storage.save_simulation(result)
     sensors.STATE["results"][payload.asset] = result
     return result
 
@@ -189,6 +200,7 @@ def engine_run(payload: SimulationRequest):
 def engine_uncertainty(payload: SimulationRequest):
     if payload.asset not in assets.ORDER:
         raise HTTPException(400, "Unknown asset.")
+    _check_params(payload.asset, payload.parameters)
     return insight.uncertainty(payload.asset, payload.parameters)
 
 
@@ -196,6 +208,7 @@ def engine_uncertainty(payload: SimulationRequest):
 def engine_fix(payload: FixRequest):
     if payload.asset not in assets.ORDER:
         raise HTTPException(400, "Unknown asset.")
+    _check_params(payload.asset, payload.parameters)
     return insight.what_if(payload.asset, payload.parameters, payload.fixes)
 
 
@@ -208,9 +221,10 @@ def simulate(payload: SimulationRequest):
 
 @app.post("/api/v1/engine/surrogate")
 def engine_surrogate(payload: SimulationRequest):
-    if payload.asset != "pipeline":
-        raise HTTPException(400, "The ML surrogate is only trained for the pipeline asset.")
-    return surrogate.predict(payload.parameters, [0, 1, 2, 3, 5, 7, 10, 12, 15])
+    if payload.asset not in assets.ORDER:
+        raise HTTPException(400, "Unknown asset.")
+    _check_params(payload.asset, payload.parameters)
+    return surrogate.predict(payload.parameters, [0, 1, 2, 3, 5, 7, 10, 12, 15], payload.asset)
 
 
 @app.get("/api/v1/simulations")
@@ -281,7 +295,7 @@ def mail_status():
 def mail_alert(p: MailAlert, request: Request, background: BackgroundTasks):
     if not mailer.configured():
         raise HTTPException(503, "Email is not set up on this server yet. The owner must add the email settings in Render.")
-    ip = request.client.host if request.client else "x"
+    ip = _ip(request)
     if _limited("m:" + ip, 5):
         raise HTTPException(429, "Too many email requests. Try again in a minute.")
     to = p.to.strip().lower()
@@ -291,10 +305,13 @@ def mail_alert(p: MailAlert, request: Request, background: BackgroundTasks):
         raise HTTPException(404, "Unknown asset.")
     name = assets.spec(p.asset)["asset"]["label"]
     key = f"{p.asset}:{p.key or p.headline}"
-    why = None if p.level == "test" else mailer.allowed(to, key)
+    why = mailer.reserve(to, key, dedupe=p.level != "test")   # limits apply to test emails too
     if why:
+        if p.level == "test":
+            raise HTTPException(429, why)
         return {"sent": False, "reason": why}
-    link = p.link if p.link.startswith(("https://", "http://localhost")) else ""
+    host = request.headers.get("host", "")   # only links back to this very site may appear in an email
+    link = p.link if host and re.match(rf"^https?://{re.escape(host)}(/|$)", p.link) else ""
     headline = "Test email: alerts are working" if p.level == "test" else p.headline
     lines = ["This is a test message from GENESIS."] if p.level == "test" else [l[:200] for l in p.lines]
     if p.level == "test":  # sent right away so a wrong setting shows a clear message
@@ -302,6 +319,7 @@ def mail_alert(p: MailAlert, request: Request, background: BackgroundTasks):
         try:
             mailer.send(to, subject, text, html)
         except Exception as e:  # noqa: BLE001
+            mailer.release(to, key)
             raise HTTPException(502, str(e)[:300] or "The mail service could not be reached.")
         return {"sent": True}
     background.add_task(mailer.dispatch, to, key, name, p.level, headline, lines, link)

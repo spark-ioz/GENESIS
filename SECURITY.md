@@ -3,7 +3,8 @@
 - API rate limit per IP (default 240 requests/min, 6 uploads/min). Counters are in memory, so they reset on restart and are per instance.
 - Security headers (nosniff, frame deny, referrer policy, HSTS over HTTPS). CORS allows only the origins in `CORS_ORIGINS`.
 - Uploads: .glb/.gltf only, 50 MB max, content check, random file names.
-- Not included: user accounts, per-user data, a managed database. Simulation history is shared by all visitors. Add a login before storing private data.
+- The server has no user accounts of its own: simulation history and alerts are shared by all visitors (saved projects and models live in each person's Firebase account). Anyone can clear alerts or delete saved runs. Add server-side login before storing private data.
+- Email alerts: the send route is open to visitors but limited (5 requests a minute per address, 8 emails a day per recipient, 40 a day in total) and only puts links back to this site into an email. Treat the mail key like a password.
 - Report issues privately to the repo owner.
 
 ## Accounts (v20)

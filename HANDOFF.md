@@ -3,10 +3,10 @@
 Paste or attach this file in a new chat together with the project zip, then say what you want changed.
 
 ## What it is
-A demo platform for AI engineering simulation of three assets: a buried water pipeline, an arch bridge and a diesel/gas engine. Screening-level physics, not a certified design check. All forecasts run 15 years.
+A demo platform for AI engineering simulation of seven assets: pipeline, bridge, engine, tank, wind turbine, dam and pressure vessel. Screening-level physics, not a certified design check. All forecasts run 15 years.
 
 ## Stack
-- Backend: FastAPI, numpy/scipy, SQLite, sklearn surrogate (pipeline only), pytest (14 tests). Folder `backend/app`.
+- Backend: FastAPI, numpy/scipy, SQLite, sklearn surrogate (pipeline only), pytest (25 tests; `pip install -r backend/requirements-dev.txt`). Folder `backend/app`.
 - Frontend: React + TypeScript + Vite, Three.js, recharts. Folder `frontend/src`. A prebuilt `frontend/dist` is included, so Node is not needed just to run it.
 - Run: `run.bat`, or in `backend`: `python -m venv .venv`, `pip install -r requirements.txt`, `cp .env.example .env`, `uvicorn app.main:app --port 8000`, then open http://localhost:8000.
 - Rebuild the frontend: in `frontend`, `npm install` then `npx vite build`.
@@ -86,3 +86,21 @@ Island ring: front neighbours pulled closer to the selected model. Collapsed sid
 
 ## v34: email works on free Render
 - Render free blocks SMTP ports (25/465/587). `mailer.py` now supports HTTPS APIs: Brevo (`BREVO_API_KEY` + `MAIL_FROM`), Resend (`RESEND_API_KEY`), else SMTP. Blank env values are treated as unset. Test email is sent immediately and shows the real error (502).
+
+## v35: island swipe and Realistic 3D layout
+- Island wheel listener is on the whole island (only while open), so swiping works where the pointer rests at the top.
+- Realistic 3D page rebuilt as a 3-column grid (controls | scene + bar | parts + error check); stacks below 1240px. `three/real/main.ts` now uses a ResizeObserver on the canvas.
+
+## v36: fixes from an outside review (checked one by one)
+Fixed: notice dismiss re-render (store deps), email watcher and island mixed alerts from other assets (alerts are keyed `asset:sensor`), tank CP-01 never alarming (and its model now reacts to corrosion), assistant tips for the 4 newer assets, string-input validation on uncertainty/fix, blank numeric env vars (`or` defaults), mail relay hardening (reserve-then-send limits that also cover test mails, links limited to this site, failures logged), SQLite handles now closed, CSV import no longer runs twice when live mode is on, wrong admin key is asked again once, `.chk` class collision (Realistic now uses `.rchk`), Settings and Reports no longer hardcode pipeline facts, sensor decimals, cement-mortar coating in 3D, tank liquid level follows the fill input, GPU resources freed in the Realistic and island scenes, blob URLs revoked, duplicate GLB part names, env templates completed, pytest added to requirements-dev.
+Known and left as is: anyone can clear alerts or delete saved runs (shared demo data; needs real user accounts on the server), rate limits trust X-Forwarded-For, every preview run is stored in SQLite, Render free resets SQLite and uploads on restart.
+
+## v37: smoother swipes
+- Island: the wheel listener is on the window and uses the pointer position carried by the event (not the element under a pointer that has not moved), so a swipe works from the exact spot the island opened at.
+- Realistic 3D side panels: hover intent in JS (90 ms to open, 380 ms grace to close, ignored while dragging or on touch), no backdrop blur over the canvas, no layout animation on pin, transform+opacity only with a softer easing, `overscroll-behavior: contain` so scrolling inside a panel never moves the page.
+
+## v38: three fixes from the screen recording
+- Removed the grey "handle" bubble at the left edge (main sidebar, when hidden).
+- Realistic 3D panels: the scene stops drawing while a panel slides and draws ~6 fps while the pointer is on a panel (`st.hold` in `three/real/main.ts`, set from `pages/Realistic.tsx`); the stage sits 26 px further from the left edge so the main sidebar's edge trigger (x < 22) no longer fights the Controls panel.
+- Island swipe: the lock no longer waits for the touchpad's momentum to end. A new swipe is recognised by a pause (>140 ms), a direction change, or the strength rising again.
+- `rm()` in `three/real/core.ts` no longer passes `rustScale` / `dirt` to Three.js (console warning).

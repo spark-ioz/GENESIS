@@ -9,6 +9,7 @@ class SimulationRequest(BaseModel):
     asset: str = "pipeline"
     parameters: dict[str, Any] = Field(default_factory=dict)
     horizons_days: list[int] = [2, 5, 10, 30]
+    save: bool = True   # previews (live tweaks, prefetch, design draft) send false so they do not fill the history
 
     @field_validator("horizons_days")
     @classmethod

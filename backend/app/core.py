@@ -87,9 +87,10 @@ class Asset:
         horizons = []
         for d in horizons_days:
             r = self.risk_of(base, np.array([[d / 365.0]]))
-            rk = float(r["risk"][wi, 0]); st, tint = classify(rk)
+            wd = int(np.argmax(r["risk"][:, 0]))  # worst component at THIS horizon
+            rk = float(r["risk"][wd, 0]); st, tint = classify(rk)
             horizons.append(dict(day=d, failure_risk_pct=round(rk, 2), state=st, corrosion_tint_hex=tint,
-                                 cols=[dict(label=lab, value=f"{float(r['metrics'][k][wi, 0]):.{dec}f} {u}".strip()) for k, lab, u, dec in self.metric_defs[:3]]))
+                                 cols=[dict(label=lab, value=f"{float(r['metrics'][k][wd, 0]):.{dec}f} {u}".strip()) for k, lab, u, dec in self.metric_defs[:3]]))
         sf_now = {k: round(float(v[:, 0].min()), 3) for k, v in now["sf"].items()}
         gov = min(sf_now, key=sf_now.get); state, tint = classify(float(worst_r[0]))
         k = dict(network_risk=round(float(mean_r[0]), 2), worst_risk=round(float(worst_r[0]), 2), worst_segment=self.comps[wi]["id"], rul_years=round(rul, 1), rul_capped=capped,

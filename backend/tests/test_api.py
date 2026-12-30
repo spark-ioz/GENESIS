@@ -126,7 +126,7 @@ def test_plan_and_structure_factors():
 
 
 def test_uncertainty_and_fix_endpoints():
-    for asset in ("pipeline", "bridge", "engine"):
+    for asset in ("pipeline", "bridge", "engine", "tank", "turbine", "dam", "vessel"):
         u = client.post("/api/v1/engine/uncertainty", json={"asset": asset, "parameters": {}}).json()
         assert len(u["years"]) == 16 and len(u["mean"]["p10"]) == 16
         assert all(lo <= hi + 1e-9 for lo, hi in zip(u["mean"]["p10"], u["mean"]["p90"]))
@@ -171,7 +171,8 @@ def test_all_assets_run_and_have_plan_cost():
         j = r.json()
         assert len(j["segments"]) >= 8 and 0 <= j["kpis"]["health_index"] <= 100
         assert "total_cost" in j["plan"]
-        assert client.get(f"/api/v1/sensors/snapshot?asset={a}").status_code in (200, 404)
+        s = client.get(f"/api/v1/sensors?asset={a}")
+        assert s.status_code == 200 and s.json()["sensors"], a
 
 
 def test_public_config_without_firebase(monkeypatch):
@@ -227,3 +228,39 @@ def test_mail_providers(monkeypatch):
     assert calls[0][0].startswith("https://api.brevo.com") and calls[0][2]["sender"] == {"name": "GENESIS", "email": "me@x.co"}
     monkeypatch.delenv("BREVO_API_KEY"); mailer.send("to@x.co", "S", "T", "<p>H</p>")
     assert calls[1][0].startswith("https://api.resend.com") and calls[1][1]["Authorization"] == "Bearer re_x"
+
+
+def test_string_inputs_rejected_everywhere():
+    for path, extra in (("run", {}), ("uncertainty", {}), ("fix", {"fixes": []})):
+        r = client.post(f"/api/v1/engine/{path}", json={"asset": "tank", "parameters": {"fill_pct": "lots"}, **extra})
+        assert r.status_code == 422, path
+
+
+def test_tank_cp_sensor_reacts():
+    from app import assets, sensors
+    for corr, want in ((0.03, "ok"), (0.6, "alarm")):
+        sensors.STATE["results"]["tank"] = assets.run("tank", {"bottom_corr_mm_yr": corr}, [365])
+        cp = [s for s in sensors.snapshot("tank")["sensors"] if s["id"] == "CP-01"][0]
+        assert cp["status"] == want, (corr, cp)
+
+
+def test_assistant_tips_match_the_asset():
+    from app.ai import _local
+    from app.schemas import AIRequest
+    for a, word in (("tank", "floor"), ("turbine", "blade"), ("dam", "seepage"), ("vessel", "relief")):
+        res = client.post("/api/v1/engine/run", json={"asset": a, "parameters": {}, "horizons_days": [2]}).json()
+        txt = _local(AIRequest(prompt="what should I fix", result=res))
+        assert word in txt.lower() and "valve closure" not in txt.lower(), a
+
+
+def test_mail_link_and_limits(monkeypatch):
+    from app import mailer, main as m
+    m._hits.clear(); mailer._sent.clear()
+    monkeypatch.setattr(mailer, "provider", lambda: "resend")
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda to, s, t, h: sent.append(h))
+    body = {"to": "a@b.co", "asset": "engine", "level": "critical", "headline": "x", "lines": [], "key": "k1", "link": "https://evil.example/login"}
+    assert client.post("/api/v1/mail/alert", json=body).json()["sent"] is True
+    assert "evil.example" not in sent[0]
+    assert client.post("/api/v1/mail/alert", json=body).json()["sent"] is False   # same alert again: refused
+    mailer._sent.clear()

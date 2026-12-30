@@ -82,7 +82,7 @@ def tank_sensors():
             ("PV-01", "Vent vacuum", "kPa", "T08", "high", lambda p: 0.6, lambda p: 1.0, lambda p, r, t, s: p["vacuum_kpa"] + abs(_n(s, t, 0.03))),
             ("TP-01", "Product temperature", "°C", "T02", "high", lambda p: 55, lambda p: 70, lambda p, r, t, s: 32 + 0.1 * p["fill_pct"] + _n(s, t, 0.5)),
             ("LD-01", "Leak detector in ring wall", "ppm", "T09", "high", lambda p: 10, lambda p: 40, lambda p, r, t, s: 0.5 + 0.1 * r + abs(_n(s, t, 0.4))),
-            ("CP-01", "Floor CP potential", "mV", "T06", "cp", lambda p: -850, lambda p: -750, lambda p, r, t, s: -(700 - 2.0 * p["bottom_corr_mm_yr"] * 100) + _n(s, t, 5))]
+            ("CP-01", "Floor CP potential", "mV", "T06", "cp", lambda p: -850, lambda p: -750, lambda p, r, t, s: -(930 - 400 * p["bottom_corr_mm_yr"]) + _n(s, t, 5))]
 
 
 def turbine_sensors():
@@ -143,7 +143,7 @@ def snapshot(asset: str = "pipeline") -> dict[str, Any]:
     for sid, name, unit, seg, mode, warn_f, alarm_f, fn in SETS[asset]():
         val = fn(p, _risk(res, seg), t, sid); warn, alarm = warn_f(p), alarm_f(p)
         if mode == "cp":
-            status = "ok" if p.get("cp_effectiveness_pct", 0) <= 0 else ("alarm" if val > alarm else "warn" if val > warn else "ok")
+            status = "ok" if ("cp_effectiveness_pct" in p and p["cp_effectiveness_pct"] <= 0) else ("alarm" if val > alarm else "warn" if val > warn else "ok")
         elif mode == "low":
             status = "alarm" if val <= alarm else "warn" if val <= warn else "ok"
         else:

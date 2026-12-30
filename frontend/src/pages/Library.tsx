@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Box, Trash2, Upload } from 'lucide-react';
-import { adminHeaders, send } from '../api';
+import { adminFetch } from '../api';
 import { Card, PageHead, Toast } from '../ui';
 import { useStore } from '../store';
 import { useCloud } from '../cloud';
@@ -10,20 +10,20 @@ export default function Library() {
   const [over, setOver] = useState(false); const [msg, setMsg] = useState(''); const input = useRef<HTMLInputElement>(null);
   async function showCloud(m: any) { try { const url = await cloud.modelUrl(m.id); addExtraModel({ id: `u:${m.id}`, name: m.name, category: 'custom', description: 'Your saved model', asset_url: url, built_in: false, cloud: m.id }); setActiveModel(`u:${m.id}`); setMsg(`${m.name} is now shown in the 3D Workspace`); } catch { setMsg('Could not open this model.'); } }
   async function upload(f: File) {
-    if (mine) { if (!/\.glb$/i.test(f.name)) { setMsg('Cloud storage takes .glb files.'); return; } try { setMsg('Saving to your account…'); await cloud.uploadModel(f); setMsg(`Saved ${f.name} to your account`); } catch (e: any) { setMsg(e.message || 'Could not save'); } return; }
+    if (mine) { if (!/\.glb$/i.test(f.name)) { setMsg('Saving to your account needs a single .glb file. Convert the .gltf to .glb first.'); return; } try { setMsg('Saving to your account…'); await cloud.uploadModel(f); setMsg(`Saved ${f.name} to your account`); } catch (e: any) { setMsg(e.message || 'Could not save'); } return; }
     const fd = new FormData(); fd.append('file', f);
-    try { const r = await fetch('/api/v1/models', { method: 'POST', body: fd, headers: adminHeaders() }); const j = await r.json(); if (!r.ok) throw new Error(j.detail); setMsg(`Imported ${j.name}`); refreshModels(); setActiveModel(j.id); }
+    try { const r = await adminFetch('/api/v1/models', { method: 'POST', body: fd }); const j = await r.json(); if (!r.ok) throw new Error(j.detail); setMsg(`Imported ${j.name}`); refreshModels(); setActiveModel(j.id); }
     catch (e: any) { setMsg(e.message || 'Upload failed'); }
   }
-  async function del(id: string) { try { await send(`/api/v1/models/${id}`, 'DELETE', undefined, adminHeaders()); if (activeModel === id) setActiveModel('underground-pipeline-demo'); refreshModels(); setMsg('Model removed'); } catch (e: any) { setMsg(e.message); } }
+  async function del(id: string) { try { const r = await adminFetch(`/api/v1/models/${id}`, { method: 'DELETE' }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || 'Could not remove'); if (activeModel === id) setActiveModel('underground-pipeline-demo'); refreshModels(); setMsg('Model removed'); } catch (e: any) { setMsg(e.message); } }
   return <div className="page">
     <PageHead eyebrow="Library" title="Model library" sub="The built-in models are driven by the engine. Import your own GLB or glTF to view it in the Pipeline workspace." />
     <div className={`drop ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) upload(f); }}>
-      <Upload size={26} style={{ color: 'var(--or)' }} /><div style={{ marginTop: 8, fontWeight: 500 }}>Drop a .glb or .gltf file here</div>
+      <Upload size={26} style={{ color: 'var(--or)' }} /><div style={{ marginTop: 8, fontWeight: 500 }}>{mine ? 'Drop a .glb file here' : 'Drop a .glb or .gltf file here'}</div>
       <div className="muted small" style={{ margin: '4px 0 14px' }}>{mine ? 'Saved to your account, up to 5 MB each, and kept permanently.' : 'Not signed in: files go to this server and are wiped when it restarts. Sign in to keep models permanently.'}</div>
       <button className="btn" onClick={() => input.current?.click()}>Choose file</button>
-      <input ref={input} type="file" accept=".glb,.gltf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} />
+      <input ref={input} type="file" accept={mine ? '.glb' : '.glb,.gltf'} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} />
     </div>
     {mine && cloud.userModels.length > 0 && <><h3 style={{ margin: '22px 0 10px' }}>Your saved models</h3><div className="grid g3">
       {cloud.userModels.map((m) => <Card key={m.id} className={activeModel === `u:${m.id}` ? 'sel-card' : ''}>

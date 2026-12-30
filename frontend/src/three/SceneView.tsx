@@ -183,7 +183,7 @@ const SceneView = forwardRef<SceneApi, Props>(function SceneView(props, ref) {
         assetRoot.add(g.scene);
         const seen = new Map<string, number>();
         g.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; let n = (m.name || m.parent?.name || 'Part').trim() || 'Part'; const k = seen.get(n) ?? 0; seen.set(n, k + 1); if (k) n = `${n} ${k + 1}`; m.userData.partName = n; m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : (m.material as THREE.Material).clone(); m.userData.baseEm = ((m.material as any).emissive as THREE.Color | undefined)?.clone(); });
-        live.current.onParts?.([...seen.keys()].flatMap((n, i) => { const c = seen.get(n)!; return c > 1 ? Array.from({ length: c }, (_, j) => (j ? `${n} ${j + 1}` : n)) : [n]; }));
+        live.current.onParts?.([...new Set([...seen.keys()].flatMap((n, i) => { const c = seen.get(n)!; return c > 1 ? Array.from({ length: c }, (_, j) => (j ? `${n} ${j + 1}` : n)) : [n]; }))]);
         state.current.paintParts();
       }, undefined, () => { net.root.visible = true; });
     };

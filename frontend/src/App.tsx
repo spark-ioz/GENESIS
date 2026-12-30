@@ -1,25 +1,40 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FolderOpen, Cylinder, Dam, Fan, Gauge, Activity, Bot, Boxes, ChevronDown, Moon, Search, Sun, AlertTriangle, RotateCcw, ChevronLeft, Cog, Cuboid, FileText, Landmark, Layers, LayoutDashboard, LineChart, Menu, PenTool, Pin, PinOff, Play, Settings as SettingsIcon, SlidersHorizontal, Waypoints, Sparkles } from 'lucide-react';
 import { Glass } from './ui';
 import Palette, { type Cmd } from './Palette';
 import { useStore, type AssetId } from './store';
 import Dashboard from './pages/Dashboard';
-import Design from './pages/Design';
-import Workspace from './pages/Workspace';
-import Realistic from './pages/Realistic';
-import Simulation from './pages/Simulation';
-import Forecast from './pages/Forecast';
-import Sensors from './pages/Sensors';
-import Library from './pages/Library';
-import Assistant from './pages/Assistant';
-import Reports from './pages/Reports';
-import SettingsPage from './pages/Settings';
 import Notice from './Notice';
 import { MailWatcher } from './mail';
 import Tour from './Tour';
 import Island from './Island';
-import Projects from './pages/Projects';
 import { AccountButton, LoginModal } from './Account';
+
+// pages load when first opened (and are fetched in the background once the first screen is ready)
+const loaders = {
+  Design: () => import('./pages/Design'),
+  Workspace: () => import('./pages/Workspace'),
+  Realistic: () => import('./pages/Realistic'),
+  Simulation: () => import('./pages/Simulation'),
+  Forecast: () => import('./pages/Forecast'),
+  Sensors: () => import('./pages/Sensors'),
+  Library: () => import('./pages/Library'),
+  Assistant: () => import('./pages/Assistant'),
+  Reports: () => import('./pages/Reports'),
+  Projects: () => import('./pages/Projects'),
+  Settings: () => import('./pages/Settings'),
+};
+const Design = lazy(loaders.Design);
+const Workspace = lazy(loaders.Workspace);
+const Realistic = lazy(loaders.Realistic);
+const Simulation = lazy(loaders.Simulation);
+const Forecast = lazy(loaders.Forecast);
+const Sensors = lazy(loaders.Sensors);
+const Library = lazy(loaders.Library);
+const Assistant = lazy(loaders.Assistant);
+const Reports = lazy(loaders.Reports);
+const Projects = lazy(loaders.Projects);
+const SettingsPage = lazy(loaders.Settings);
 
 const NAV: { group: string; items: { id: string; label: string; icon: any; children?: boolean; toggle?: boolean }[] }[] = [
   { group: 'Overview', items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'design', label: 'Design Studio', icon: PenTool }, { id: 'workspace', label: '3D Workspace', icon: Cuboid }, { id: 'real', label: 'Realistic 3D', icon: Sparkles }, { id: 'assets', label: 'Assets', icon: Layers, children: true }] },
@@ -56,8 +71,13 @@ export default function App() {
   const wrap = useRef<HTMLDivElement>(null); const bubRef = useRef<HTMLDivElement>(null);
   const [ind, setInd] = useState<{ top: number; h: number; on: boolean }>({ top: 0, h: 44, on: false }); const indRef = useRef({ top: 0, h: 44 });
   
+  useEffect(() => {  // fetch the other pages quietly once the first screen is up, so opening them later is instant
+    const go = () => { ['Simulation', 'Forecast', 'Sensors', 'Reports', 'Design', 'Settings', 'Library', 'Assistant', 'Projects', 'Workspace', 'Realistic'].forEach((n, i) => setTimeout(() => (loaders as any)[n]().catch(() => {}), i * 400)); };
+    const w = window as any; const h = w.requestIdleCallback ? w.requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 2500);
+    return () => { if (w.cancelIdleCallback && w.requestIdleCallback) w.cancelIdleCallback(h); else clearTimeout(h); };
+  }, []);
   const reveal = useCallback((v: boolean) => { if (showRef.current !== v) { showRef.current = v; setShow(v); } }, []);
-  useEffect(() => { const f = () => setPage(route()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => startTransition(() => setPage(route())); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   useEffect(() => {
     const mv = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
@@ -137,7 +157,6 @@ export default function App() {
     <div className="bg" />
     <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden><defs><filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b" /><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9" /></filter></defs></svg>
     <div className="hot" onPointerEnter={() => reveal(true)} />
-    <div ref={handleRef} className={`handle ${near ? 'near' : ''} ${sideOpen ? 'hide' : ''}`}><i /><i /><i /></div>
     <button className="glass iconbtn menubtn" aria-label="Menu" onClick={() => reveal(!showRef.current)}><Menu size={18} /></button>
 
     <Island page={page} />
@@ -177,10 +196,10 @@ export default function App() {
     <Palette open={pal} onClose={() => setPal(false)} cmds={cmds} />
     <div className={`tip glass ${tip && sideOpen ? 'on' : ''}`} style={{ top: tip?.y ?? 0 }}>{tip?.t}</div>
 
-    {page === 'workspace' ? <View key={`w-${asset}`} />
+    {page === 'workspace' ? <Suspense fallback={null}><View key={`w-${asset}`} /></Suspense>
       : <div className="main" style={{ paddingLeft: pinned ? sideW.current : 0, transition: 'padding-left .6s cubic-bezier(.34,1.3,.5,1)' }}>
         {!online && <div className="panel" style={{ margin: '84px auto -64px', maxWidth: 1056, padding: '14px 22px', color: 'var(--warn)' }}>Cannot reach the GENESIS backend. Start it with <span className="mono">run.bat</span> and this page will reconnect.</div>}
-        <View key={`${page}-${asset}`} />
+        <Suspense fallback={null}><View key={`${page}-${asset}`} /></Suspense>
       </div>}
   </>;
 }

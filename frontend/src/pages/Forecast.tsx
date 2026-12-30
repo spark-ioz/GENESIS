@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Area, AreaChart, Bar as RBar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, Bar as RBar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { send } from '../api';
 import { Card, ChartTip, PageHead, Seg, Stat, fmt, tone } from '../ui';
 import { YEARS, useStore } from '../store';
@@ -12,14 +12,16 @@ export default function Forecast() {
   const [metric, setMetric] = useState<keyof typeof METRICS>('network_risk');
   const [sur, setSur] = useState<any>(null); const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (asset !== 'pipeline') { setSur(null); return; }
-    setBusy(true); const t = setTimeout(() => send('/api/v1/engine/surrogate', 'POST', { parameters: params }).then(setSur).catch(() => setSur(null)).finally(() => setBusy(false)), 600); return () => clearTimeout(t);
+    let alive = true; setBusy(true);
+    const t = setTimeout(() => send('/api/v1/engine/surrogate', 'POST', { asset, parameters: params }).then((d) => { if (alive) setSur(d); }).catch(() => { if (alive) setSur(null); }).finally(() => { if (alive) setBusy(false); }), 600);
+    return () => { alive = false; clearTimeout(t); };
   }, [params, asset]);
   if (!r) return <div className="page"><PageHead title="Forecast" /></div>;
   const [label, color] = METRICS[metric]; const years = Array.from({ length: YEARS + 1 }, (_, i) => i);
   const key = metric === 'worst_risk' ? 'worst' : 'mean';
   const fdata = u ? r.timeline.map((t: any, i: number) => ({ ...t, band: [(u as any)[key].p10[i], (u as any)[key].p90[i]] })) : r.timeline;
-  const cmp = sur ? sur.years.map((y: number, i: number) => ({ year: y, physics: sur.physics[i], ml: sur.ml[i] })) : [];
+  const cmp = sur && sur.asset === asset ? sur.years.map((y: number, i: number) => ({ year: y, physics: sur.physics[i], ml: sur.ml[i], band: [sur.ml_low[i], sur.ml_high[i]] })) : [];
+  const ok = sur && sur.asset === asset ? sur : null;
   return <div className="page">
     <PageHead title="Forecast" sub={`How the ${meta.title?.toLowerCase() ?? 'asset'} ages over the next ${YEARS} years, ${meta.noun} by ${meta.noun}.`}><Seg value={metric} onChange={setMetric} options={[['network_risk', 'Average'], ['worst_risk', 'Worst']]} /></PageHead>
     <div className="grid g3" style={{ marginBottom: 18 }}>
@@ -43,15 +45,21 @@ export default function Forecast() {
         {r.segments.map((s: any) => <div key={s.id} className="heat" style={{ gridTemplateColumns: `64px repeat(${years.length},1fr)`, marginBottom: 3 }}><span className="mono muted" style={{ fontSize: 11.5, lineHeight: '22px' }}>{s.id}</span>
           {years.map((c) => { const v = s.risk_series[c]; return <div key={c} title={`${s.id} · year ${c} · ${v}%`} style={{ background: tone(v), opacity: 0.22 + Math.min(1, v / 55) * 0.78 }} />; })}</div>)}
       </div></div></Card>
-    {asset === 'pipeline' && <div className="grid g2" style={{ marginTop: 18 }}>
-      <Card title="Machine-learning check" sub={sur ? `Gradient boosting on ${sur.metrics.samples.toLocaleString()} engine samples · R² ${sur.metrics.r2}` : busy ? 'Training the surrogate (first call takes a few seconds)…' : 'Unavailable'}>
-        <div style={{ height: 240 }}><ResponsiveContainer><LineChart data={cmp} margin={{ left: -18, top: 8 }}><CartesianGrid stroke="rgba(var(--t),.07)" vertical={false} /><XAxis dataKey="year" stroke="var(--mute)" fontSize={12} tickLine={false} axisLine={false} /><YAxis domain={[0, 100]} stroke="var(--mute)" fontSize={12} tickLine={false} axisLine={false} /><Tooltip content={<ChartTip unit="%" labelPrefix="Year " />} />
-          <Line type="monotone" dataKey="physics" name="Physics engine" stroke="var(--or)" strokeWidth={1.8} dot={{ r: 2.5 }} /><Line type="monotone" dataKey="ml" name="ML surrogate" stroke="var(--ink)" strokeWidth={1.3} strokeDasharray="5 4" dot={false} /></LineChart></ResponsiveContainer></div>
-        <p className="muted small" style={{ margin: '8px 0 0' }}>The surrogate learns from the engine, so agreement shows how well a learned model can copy the physics. It is not trained on field data.</p>
+    <div className="grid g2" style={{ marginTop: 18 }}>
+      <Card title="Machine-learning check" sub={ok ? `Gradient boosting (HistGradientBoostingRegressor) trained on ${ok.metrics.samples.toLocaleString()} samples from this asset's physics engine` : busy ? 'Training the model for this asset (the first visit takes a few seconds)…' : 'Unavailable'}>
+        <div style={{ height: 240 }}><ResponsiveContainer><ComposedChart data={cmp} margin={{ left: -18, top: 8 }}><CartesianGrid stroke="rgba(var(--t),.07)" vertical={false} /><XAxis dataKey="year" stroke="var(--mute)" fontSize={12} tickLine={false} axisLine={false} /><YAxis domain={[0, (m: number) => Math.min(100, Math.max(10, Math.ceil(m / 10) * 10))]} stroke="var(--mute)" fontSize={12} tickLine={false} axisLine={false} /><Tooltip content={<ChartTip unit="%" labelPrefix="Year " />} />
+          <Area type="monotone" dataKey="band" name="ML likely range" stroke="none" fill="var(--ink)" fillOpacity={0.12} isAnimationActive={false} />
+          <Line type="monotone" dataKey="physics" name="Physics engine" stroke="var(--or)" strokeWidth={1.8} dot={{ r: 2.5 }} /><Line type="monotone" dataKey="ml" name="ML model" stroke="var(--ink)" strokeWidth={1.3} strokeDasharray="5 4" dot={false} /></ComposedChart></ResponsiveContainer></div>
+        <div className="muted small" style={{ display: 'flex', gap: 16, marginTop: 6 }}><span><b style={{ color: 'var(--or)' }}>●</b> Physics engine</span><span><b>- -</b> ML model</span><span>▒ ML likely range</span></div>
+        {ok && <div className="grid g3" style={{ marginTop: 10, gap: 10 }}>
+          <div><div className="muted small">Fit on test data (R²)</div><div className="num" style={{ fontSize: 22 }}>{ok.metrics.r2}</div></div>
+          <div><div className="muted small">Typical error near normal settings</div><div className="num" style={{ fontSize: 22 }}>±{ok.metrics.near_mae}<small style={{ fontSize: 13 }}> pts</small></div></div>
+          <div><div className="muted small">Within 5 points there</div><div className="num" style={{ fontSize: 22 }}>{Math.round(ok.metrics.near_within5 * 100)}<small style={{ fontSize: 13 }}> %</small></div></div></div>}
+        <p className="muted small" style={{ margin: '8px 0 0' }}>The model learns from the physics engine, so agreement shows how well a learned model can copy it. The grey band is its own 10–90 % range (it holds about {ok ? Math.round(ok.metrics.band_coverage * 100) : 60} % of test cases, so treat it as a rough guide). It is not trained on field data.{ok && asset === 'pipeline' ? ' Trained on metal pipes; use the physics engine for polymer pipes.' : ''}</p>
       </Card>
-      <Card title="Factor importance" sub="Across the whole input space">
-        <div style={{ height: 260 }}>{sur && <ResponsiveContainer><BarChart data={sur.factors.slice(0, 7).map((f: any) => ({ ...f, pct: +(f.weight * 100).toFixed(1) }))} layout="vertical" margin={{ left: 30, right: 10 }}><XAxis type="number" hide /><YAxis type="category" dataKey="label" stroke="var(--ink2)" fontSize={12} tickLine={false} axisLine={false} width={130} /><Tooltip content={<ChartTip unit="%" />} cursor={{ fill: 'rgba(var(--t),.05)' }} /><RBar dataKey="pct" name="Importance" fill="#d8d3cc" radius={6} barSize={12} /></BarChart></ResponsiveContainer>}</div>
+      <Card title="What the model says matters most" sub="Factor importance across the whole input space">
+        <div style={{ height: 260 }}>{ok && <ResponsiveContainer><BarChart data={ok.factors.slice(0, 7).map((f: any) => ({ ...f, pct: +(f.weight * 100).toFixed(1) }))} layout="vertical" margin={{ left: 30, right: 10 }}><XAxis type="number" hide /><YAxis type="category" dataKey="label" stroke="var(--ink2)" fontSize={12} tickLine={false} axisLine={false} width={130} /><Tooltip content={<ChartTip unit="%" />} cursor={{ fill: 'rgba(var(--t),.05)' }} /><RBar dataKey="pct" name="Importance" fill="#d8d3cc" radius={6} barSize={12} /></BarChart></ResponsiveContainer>}</div>
       </Card>
-    </div>}
+    </div>
   </div>;
 }

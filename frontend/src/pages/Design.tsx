@@ -27,7 +27,7 @@ function DesignInner() {
   useEffect(() => { const t = setTimeout(() => setDesign(draft), 220); return () => clearTimeout(t); }, [draft]);
   useEffect(() => {
     const id = ++seq.current; const t = setTimeout(() => {
-      send('/api/v1/engine/run', 'POST', { asset, parameters: { ...params, ...draft }, horizons_days: [2] }).then((r) => { if (id === seq.current) setPv(r); }).catch(() => {});
+      send('/api/v1/engine/run', 'POST', { asset, parameters: { ...params, ...draft }, horizons_days: [2], save: false }).then((r) => { if (id === seq.current) setPv(r); }).catch(() => {});
     }, 500); return () => clearTimeout(t);
   }, [draft, asset]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(designOf(asset, params)), [draft, params, asset]);

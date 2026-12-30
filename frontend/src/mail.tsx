@@ -23,7 +23,7 @@ export function MailWatcher() {
     window.clearTimeout(t.current);
     const p = loadMail(); if (!p.on || !okEmail(p.email) || !result?.kpis || result.asset?.id !== asset) return;
     t.current = window.setTimeout(async () => {
-      const list = dangers(result, meta, alerts.filter((a) => a.segment || a.sensor_id)); if (!list.length) return;
+      const list = dangers(result, meta, alerts.filter((a) => String(a.sensor_id ?? '').startsWith(`${asset}:`))); if (!list.length) return;
       let seen: Record<string, number> = {}; try { seen = JSON.parse(localStorage.getItem('genesis-mail-seen') || '{}'); } catch { /* ignore */ }
       const now = Date.now(); const fresh = list.filter((d) => now - (seen[`${asset}:${d.key}`] ?? 0) > 6 * 3600e3); if (!fresh.length) return;
       const sum = plainSummary(result, meta, meta?.label ?? asset);

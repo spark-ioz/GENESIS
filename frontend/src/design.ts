@@ -8,7 +8,7 @@ export const STRUCT: Record<AssetId, { nums: string[]; select?: string }> = {
   dam: { nums: ['dam_height_m', 'base_width_m', 'crest_width_m', 'reservoir_pct'], select: 'rock' },
   vessel: { nums: ['diameter_mm', 'length_m', 'wall_mm', 'design_pressure_bar'], select: 'material' },
 };
-export const designOf = (asset: AssetId, p: Record<string, any>) => { const o: Record<string, any> = {}; const s = STRUCT[asset]; s.nums.forEach((k) => { if (p[k] != null) o[k] = p[k]; }); if (s.select && p[s.select] != null) o[s.select] = p[s.select]; return o; };
+export const designOf = (asset: AssetId, p: Record<string, any>) => { const o: Record<string, any> = {}; const s = STRUCT[asset]; s.nums.forEach((k) => { if (p[k] != null) o[k] = p[k]; }); if (s.select && p[s.select] != null) o[s.select] = p[s.select]; if (asset === 'tank' && p.fill_pct != null) o.fill_pct = p.fill_pct; return o; };
 export interface Check { level: 'ok' | 'warn' | 'bad'; text: string }
 export function checks(asset: AssetId, d: Record<string, any>, rpm = 1500): Check[] {
   const c: Check[] = [];

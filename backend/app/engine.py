@@ -355,7 +355,9 @@ def run(raw: dict[str, Any] | None, horizons_days: list[int] | None = None, year
     worst_i = int(np.argmax(now["risk"][:, 0]))
     horizon_pts = []
     for d in horizons_days:
-        r = evaluate({k: (v[worst_i:worst_i + 1] if isinstance(v, np.ndarray) and v.ndim == 2 else v) for k, v in seg.items()},
+        # the section that is worst AT THIS horizon (it can differ from the one that is worst today)
+        wd = int(np.argmax(evaluate(seg, np.array([[d / 365.0]]))["risk"][:, 0]))
+        r = evaluate({k: (v[wd:wd + 1] if isinstance(v, np.ndarray) and v.ndim == 2 else v) for k, v in seg.items()},
                      np.array([[d / 365.0]]))
         pt = _point_2d(d / 365.0, r)
         pt["cols"] = [dict(label="Wall left", value=f"{pt['remaining_wall_mm']:.2f} mm"), dict(label="Pit", value=f"{pt['pit_depth_mm']:.2f} mm"), dict(label="Hoop", value=f"{pt['hoop_stress_mpa']:.0f} MPa")]

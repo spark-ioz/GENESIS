@@ -46,5 +46,5 @@ export function mount(canvas) {
   function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; r.setSize(w, h, false); cam.aspect = w / h; cam.position.set(0, 3.2, w / h < 1.4 ? 13 : 11); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); }
   function screen(i) { const m = parts[i]; if (!m) return null; const v = m.getWorldPosition(new THREE.Vector3()).project(cam); return { x: (v.x * .5 + .5) * canvas.clientWidth, y: (-v.y * .5 + .5) * canvas.clientHeight, front: v.z < 1 }; }
   raf = requestAnimationFrame(frame);
-  return { setAsset, setState, resize, screen, setTheme, focus: (i) => { focus = i; }, pause: (v) => { run = !v; }, dispose: () => { cancelAnimationFrame(raf); r.dispose(); } };
+  return { setAsset, setState, resize, screen, setTheme, focus: (i) => { focus = i; }, pause: (v) => { run = !v; }, dispose: () => { cancelAnimationFrame(raf); scene.traverse((o) => { o.geometry?.dispose?.(); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach((x) => x.dispose?.()); }); r.dispose(); } };
 }

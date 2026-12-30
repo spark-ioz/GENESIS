@@ -7,5 +7,5 @@ export const remember = (asset: string, r: any) => { RUN_CACHE[asset] = r; liste
 let started = false;
 export async function prefetchAll(ids: string[]) {
   if (started) return; started = true;
-  for (const a of ids) { if (RUN_CACHE[a]) continue; try { remember(a, await send('/api/v1/engine/run', 'POST', { asset: a, parameters: {}, horizons_days: [2] })); } catch { /* offline */ } }
+  for (const a of ids) { if (RUN_CACHE[a]) continue; try { remember(a, await send('/api/v1/engine/run', 'POST', { asset: a, parameters: {}, horizons_days: [2], save: false })); } catch { /* offline */ } }
 }

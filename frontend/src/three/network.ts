@@ -33,7 +33,7 @@ export const riskColor = (r: number) => (r < 20 ? '#3ecf8e' : r < 45 ? '#ffb020'
 const rustLevel = (r: number) => (r < 8 ? 0 : r < 30 ? 1 : r < 60 ? 2 : 3);
 
 export function buildNetwork(design?: Record<string, any>) {
-  const COATTINT: Record<string, string> = { none: '#d9b9a0', coal_tar: '#9a8472', fbe: '#c9e0d6', '3lpe': '#b9bcc2' };
+  const COATTINT: Record<string, string> = { none: '#d9b9a0', coal_tar: '#9a8472', fbe: '#c9e0d6', '3lpe': '#b9bcc2', cement_mortar: '#c4c2ba' };
   const coatTint = new THREE.Color(COATTINT[String(design?.coating ?? '')] ?? '#ffffff');
   const dk = design?.outer_diameter_mm ? Math.min(1.35, Math.max(0.7, Math.sqrt(Number(design.outer_diameter_mm) / 900))) : 1;
   const root = new THREE.Group();

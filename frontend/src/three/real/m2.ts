@@ -82,7 +82,7 @@ export function turbine() {
   // rotor
   const rotor = new THREE.Group(); rotor.position.set(-2.55, H + 1.7, 0);
   const hubm = (i) => rm(i, { color: 0xf0f1f2, roughness: .4, metalness: .3, map: tex(T.paint, 2, 2), rustScale: 3 });
-  const hub = new THREE.Group(); hub.add(new THREE.Mesh(new THREE.SphereGeometry(1.35, 40, 28), hubm(3)).scale.set(1.1, 1, 1) && new THREE.Mesh(new THREE.SphereGeometry(1.35, 40, 28), hubm(3)));
+  const hub = new THREE.Group(); const hs = new THREE.Mesh(new THREE.SphereGeometry(1.35, 40, 28), hubm(3)); hs.scale.set(1.1, 1, 1); hub.add(hs);
   const nose = new THREE.Mesh(new THREE.SphereGeometry(1.2, 36, 24, 0, PI * 2, 0, PI / 2), hubm(3)); nose.rotation.z = PI / 2; nose.position.x = -.9; nose.scale.set(1.3, 1, 1); hub.add(nose); gp(c, 3, hub); rotor.add(hub);
   const bg = bladeGeo(); const bm = (i) => rm(i, { color: 0xeceeef, roughness: .38, metalness: .1, map: tex(T.paint, 1, 1), dirt: true, rustScale: 2.5 });
   const pitch = new THREE.Group();
@@ -157,6 +157,6 @@ export function vessel() {
   lad.position.set(R * Math.cos(-2.2), 1.0, R * Math.sin(-2.2) + .0); lad.position.x += Math.cos(-2.2) * .4; lad.position.z += Math.sin(-2.2) * .4; lad.rotation.y = 2.2 + PI / 2 * 0; lad.rotation.y = 2.2 + PI; gp(c, -1, lad);
   // pipe rack, steam trace and instrument
   for (const k of [-1, 1]) c.add(box(.25, 3.6, .25, rm(-1, { color: 0x3a4148 }), Math.cos(.6) * (R + 3.4) + k * .0 + 0, 1.8, Math.sin(.6) * (R + 3.4) + k * 1.0));
-  c.add(cyl(.22, .22, 1.4, rm(-1, { color: 0x2f6bb0 }), -4, .7, 3, 20)); c.add(rm(-1, {}) && box(1.2, 1.5, .6, rm(-1, { color: 0x6b7078 }), -4.4, .75, -3));
+  c.add(cyl(.22, .22, 1.4, rm(-1, { color: 0x2f6bb0 }), -4, .7, 3, 20)); c.add(box(1.2, 1.5, .6, rm(-1, { color: 0x6b7078 }), -4.4, .75, -3));
   return c;
 }

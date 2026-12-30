@@ -3,7 +3,7 @@ import { createKit, type SceneAsset } from './kit';
 import type { ViewOptions } from './network';
 import { groundTexture } from './textures';
 
-export interface TankDesign { diameter_m?: number; height_m?: number; roof?: string; product?: string }
+export interface TankDesign { diameter_m?: number; height_m?: number; roof?: string; product?: string; fill_pct?: number }
 
 export function buildTank(d: TankDesign = {}) {
   const Dm = d.diameter_m ?? 30, Hm = d.height_m ?? 14, floating = d.roof === 'floating';
@@ -63,7 +63,7 @@ export function buildTank(d: TankDesign = {}) {
     ['LD-01', 'T09', V(R * 0.2, 0.7, -R - 0.9)], ['CP-01', 'T06', V(-R * 0.3, 0.9, R - 0.6)],
   ];
   S.forEach(([id, seg, p]) => k.sensorAt(id, seg, p, 1.6));
-  let fillLevel = (d.diameter_m ? 0.8 : 0.8) * H;
+  let fillLevel = (d.fill_pct != null ? Math.min(100, Math.max(10, d.fill_pct)) / 100 : 0.8) * H;  // follows the "Average fill level" input
   const api: SceneAsset & { clip: THREE.Plane; groundTop: number; scale: number; frame: [number[], number[]]; dims: { height: number; radius: number }; setFill(p: number): void } = {
     root, segments: k.segments, valves: k.valves, sensors: k.sensors, pickables: k.pickables, clip: k.clip, groundTop: 0, scale: R / 15, frame: [[-R * 3.2, H * 1.6, R * 3.6], [0, H * 0.4, 0]], dims: { height: H, radius: R },
     setFill(p: number) { fillLevel = (p / 100) * H; },
