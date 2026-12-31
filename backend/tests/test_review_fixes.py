@@ -157,3 +157,11 @@ def test_model_menu_and_user_choice(monkeypatch):
     assert ai._chain("hi", "strong")[0] == "big" and ai._chain("hi", "main")[0] == "mid" and ai._chain("hi", "fast")[0] == "mid"   # no fast model set -> falls back
     r = TestClient(main.app).post("/api/v1/ai/ask", json={"prompt": "hello", "parameters": {}, "result": None, "choice": "rules"}).json()
     assert r["mode"] == "local_rules"
+
+
+def test_microphone_allowed_for_own_site_only():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    r = TestClient(app).get("/api/v1/config")
+    pol = r.headers.get("permissions-policy", "")
+    assert "microphone=(self)" in pol and "camera=()" in pol
