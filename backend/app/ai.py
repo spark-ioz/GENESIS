@@ -54,6 +54,13 @@ def answer_question(req: AIRequest):
                 {"role": "user", "content": req.prompt + ctx}]})
             resp.raise_for_status()
             return {"mode": "external_llm", "answer": resp.json()["choices"][0]["message"]["content"], "safety_note": SAFETY}
-        except Exception as exc:  # fall back to local answer
-            return {**local, "external_ai_error": str(exc)}
-    return local
+        except httpx.HTTPStatusError as exc:  # fall back to local answer, but say why (never include the key)
+            try:
+                detail = str((exc.response.json().get("error") or {}).get("message") or "")[:220]
+            except Exception:
+                detail = ""
+            return {**local, "external_ai_error": f"The AI service answered HTTP {exc.response.status_code}. {detail}".strip()}
+        except Exception as exc:
+            return {**local, "external_ai_error": f"Could not reach the AI service ({type(exc).__name__})."}
+    missing = [n for n, v in (("AI_API_BASE_URL", base), ("AI_API_KEY", key), ("AI_MODEL", model)) if not v]
+    return {**local, "external_ai_error": "Not set up on the server. Missing: " + ", ".join(missing) + "."}

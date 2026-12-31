@@ -62,3 +62,15 @@ def test_surrogate_every_asset(asset):
     assert r["metrics"]["r2"] > 0.8 and r["metrics"]["near_mae"] < 8
     assert all(l <= m <= h for l, m, h in zip(r["ml_low"], r["ml"], r["ml_high"]))
     assert len(r["physics"]) == 4 and r["factors"]
+
+
+def test_assistant_explains_why_ai_is_unavailable(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    for k in ("AI_API_BASE_URL", "AI_API_KEY", "AI_MODEL"):
+        monkeypatch.delenv(k, raising=False)
+    r = TestClient(main.app).post("/api/v1/ai/ask", json={"prompt": "hi", "parameters": {}, "result": None}).json()
+    assert r["mode"] == "local_rules" and "AI_API_KEY" in r["external_ai_error"]
+    monkeypatch.setenv("AI_API_BASE_URL", "http://127.0.0.1:9/v1"); monkeypatch.setenv("AI_API_KEY", "SECRET-XYZ"); monkeypatch.setenv("AI_MODEL", "m")
+    r = TestClient(main.app).post("/api/v1/ai/ask", json={"prompt": "hi", "parameters": {}, "result": None}).json()
+    assert "SECRET-XYZ" not in str(r) and r["external_ai_error"]
