@@ -4,11 +4,9 @@ export const tone = (r: number) => (r < 20 ? 'var(--ok)' : r < 45 ? 'var(--warn)
 export const stateLabel = (r: number) => (r < 20 ? 'OPTIMAL' : r < 45 ? 'WATCH' : r < 70 ? 'WARNING' : 'CRITICAL');
 export const fmt = (n: number | undefined | null, d = 1) => (n === undefined || n === null || Number.isNaN(n) ? '—' : n.toFixed(d));
 
-/** Glass surface whose specular highlight follows the pointer. */
+/** Glass surface; no pointer-following highlight. */
 export function Glass({ className = '', children, style, onClick }: { className?: string; children?: ReactNode; style?: React.CSSProperties; onClick?: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  return <div ref={ref} className={`glass ${className}`} style={style} onClick={onClick}
-    onPointerMove={(e) => { const r = ref.current!.getBoundingClientRect(); ref.current!.style.setProperty('--mx', `${e.clientX - r.left}px`); ref.current!.style.setProperty('--my', `${e.clientY - r.top}px`); }}>{children}</div>;
+  return <div className={`glass ${className}`} style={style} onClick={onClick}>{children}</div>;
 }
 export const Card = ({ title, sub, children, className = '', right }: { title?: string; sub?: string; children: ReactNode; className?: string; right?: ReactNode }) => (
   <div className={`panel card ${className}`}>{(title || right) && <div className="row sb"><div><h3>{title}</h3>{sub && <div className="sub">{sub}</div>}</div>{right}</div>}{children}</div>);

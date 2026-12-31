@@ -32,6 +32,8 @@ class AIRequest(BaseModel):
     prompt: str = Field(min_length=2, max_length=4000)
     parameters: dict[str, Any] | None = None
     result: dict[str, Any] | None = None
+    choice: str = Field(default="auto", pattern="^(auto|fast|main|strong|rules)$")  # which model the user picked in the chat box
+    history: list[dict[str, str]] = Field(default_factory=list, max_length=12)  # earlier turns of this chat, for follow-up questions
 
 
 class FixRequest(BaseModel):

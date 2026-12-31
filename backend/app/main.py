@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import assets, engine, insight, mailer, sensors, storage, surrogate
-from .ai import answer_question
+from .ai import answer_question, model_menu
 from .schemas import AIRequest, FixRequest, MailAlert, SimulationRequest
 
 BASE = Path(__file__).resolve().parents[1]
@@ -279,6 +279,11 @@ def ack_alert(alert_id: int):
 def clear_alerts():
     storage.clear_alerts()
     return {"cleared": True}
+
+
+@app.get("/api/v1/ai/models")
+def ai_models():
+    return model_menu()
 
 
 @app.post("/api/v1/ai/ask")

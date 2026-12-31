@@ -56,7 +56,7 @@ Each of the 24 sections gets its own soil, age, depth, pressure and defect varia
 Docs at http://localhost:8000/docs. Sensors are simulated from the current scenario; no hardware is connected.
 
 ## Notes
-- The assistant answers from engine output. Set `AI_API_BASE_URL`, `AI_API_KEY`, `AI_MODEL` in `backend/.env` for an external LLM.
+- The assistant answers from engine output. Set `AI_API_BASE_URL`, `AI_API_KEY`, `AI_MODEL` in `backend/.env` (or Render → Environment) for an external LLM. Optionally add `AI_MODEL_FAST` and `AI_MODEL_STRONG`: simple questions go to the fast model, hard ones to the strong model, and the others act as backups if one is busy.
 - Uploaded GLB/glTF files are validated by header and size (50 MB) but add authentication before any network deployment.
 - The Android shell mentioned in the first README was not in the original zip and is not included.
 - Fonts load from Google Fonts when online and fall back to system fonts offline.
